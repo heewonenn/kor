@@ -8,23 +8,43 @@ import retrofit2.http.Path
 import retrofit2.http.Query
 
 /**
+ * Доступные типы подборок для эндпоинта /api/v2.2/films/collections.
+ */
+object KinopoiskCollectionType {
+    const val TOP_POPULAR_ALL = "TOP_POPULAR_ALL"
+    const val TOP_POPULAR_MOVIES = "TOP_POPULAR_MOVIES"
+    const val POPULAR_SERIES = "POPULAR_SERIES"
+    const val TOP_250_MOVIES = "TOP_250_MOVIES"
+    const val TOP_250_TV_SHOWS = "TOP_250_TV_SHOWS"
+}
+
+/**
  * Retrofit-интерфейс для Kinopoisk API Unofficial (https://kinopoiskapiunofficial.tech).
- * TODO (Участник 2 - Network): доработать параметры пагинации/фильтрации и протестировать запросы.
+ * Все методы объявлены как suspend для интеграции с Kotlin Coroutines.
  */
 interface KinopoiskApiService {
 
+    /**
+     * Загрузка ленты популярных новинок и подборок.
+     */
     @GET("api/v2.2/films/collections")
     suspend fun getNewReleases(
-        @Query("type") type: String = "TOP_POPULAR_ALL",
+        @Query("type") type: String = KinopoiskCollectionType.TOP_POPULAR_ALL,
         @Query("page") page: Int = 1
     ): FilmsCollectionResponseDto
 
+    /**
+     * Поиск фильмов и сериалов по ключевому слову.
+     */
     @GET("api/v2.1/films/search-by-keyword")
     suspend fun searchMovies(
         @Query("keyword") keyword: String,
         @Query("page") page: Int = 1
     ): SearchResponseDto
 
+    /**
+     * Получение полной информации о фильме/сериале по его kinopoiskId.
+     */
     @GET("api/v2.2/films/{id}")
     suspend fun getMovieDetails(
         @Path("id") id: Int
