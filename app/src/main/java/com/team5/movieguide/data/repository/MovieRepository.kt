@@ -1,0 +1,19 @@
+package com.team5.movieguide.data.repository
+
+import com.team5.movieguide.data.remote.NetworkResult
+import com.team5.movieguide.domain.model.Movie
+import kotlinx.coroutines.flow.Flow
+
+/**
+ * Контракт репозитория (Offline-first).
+ * Владелец: Участник 4 (Architecture / QA).
+ */
+interface MovieRepository {
+    fun observeNewReleases(): Flow<List<Movie>>
+    suspend fun refreshNewReleases(): NetworkResult<Unit>
+    suspend fun searchMovies(query: String): NetworkResult<List<Movie>>
+    fun observeWatchlist(): Flow<List<Movie>>
+    fun observeMovieUserState(movieId: Int): Flow<Movie?>
+    suspend fun toggleWatchlist(movie: Movie)
+    suspend fun setUserRating(movie: Movie, rating: Int?)
+}
