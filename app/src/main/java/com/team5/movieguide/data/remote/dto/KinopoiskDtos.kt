@@ -47,4 +47,65 @@ data class FilmItemDto(
     @SerializedName("genres") val genres: List<GenreDto>? = null,
     @SerializedName("countries") val countries: List<CountryDto>? = null,
     @SerializedName("webUrl") val webUrl: String? = null
-)
+) {
+    /**
+     * Безопасный парсинг рейтинга: в Kinopoisk API v2.1 поиск может возвращать
+     * строку "null" или процент ожидания вроде "85%".
+     */
+    fun parsedRating(): Double? {
+        val raw = rating?.trim()
+        if (!raw.isNullOrEmpty() && !raw.equals("null", ignoreCase = true) && !raw.endsWith("%")) {
+            raw.replace(',', '.').toDoubleOrNull()?.let { return it }
+        }
+        return ratingImdb
+    }
+
+    /**
+     * Безопасный парсинг года (учитывает "null" и диапазоны вроде "2020-2024").
+     */
+    fun parsedYear(): Int? {
+        val raw = year?.trim() ?: return null
+        if (raw.isEmpty() || raw.equals("null", ignoreCase = true)) return null
+        return raw.take(4).toIntOrNull()
+    }
+
+    /**
+     * Безопасный парсинг длительности в минутах:
+     * v2.2 возвращает число ("169"), а v2.1 поиск — строку формата "02:49".
+     */
+    fun parsedFilmLengthMinutes(): Int? {
+        val raw = filmLength?.trim() ?: return null
+        if (raw.isEmpty() || raw.equals("null", ignoreCase = true)) return null
+        raw.toIntOrNull()?.let { return it }
+        val parts = raw.split(":")
+        if (parts.size == 2) {
+            val hours = parts[0].toIntOrNull() ?: return null
+            val minutes = parts[1].toIntOrNull() ?: return null
+            return hours * 60 + minutes
+        }
+        return null
+    }
+
+    fun genresText(): String? =
+        genres.orEmpty()
+            .mapNotNull { it.genre?.trim()?.takeIf(String::isNotEmpty) }
+            .takeIf { it.isNotEmpty() }
+            ?.joinToString(", ")
+
+    fun countriesText(): String? =
+        countries.orEmpty()
+            .mapNotNull { it.country?.trim()?.takeIf(String::isNotEmpty) }
+            .takeIf { it.isNotEmpty() }
+            ?.joinToString(", ")
+
+    fun displayTitle(): String =
+        nameRu?.takeIf { it.isNotBlank() }
+            ?: nameEn?.takeIf { it.isNotBlank() }
+            ?: nameOriginal?.takeIf { it.isNotBlank() }
+            ?: "Без названия"
+
+    fun displayDescription(): String =
+        description?.takeIf { it.isNotBlank() }
+            ?: shortDescription?.takeIf { it.isNotBlank() }
+            ?: ""
+}
