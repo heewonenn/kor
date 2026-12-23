@@ -40,12 +40,14 @@ object NetworkModule {
             }
             val request = chain.request().newBuilder()
                 .addHeader(HEADER_API_KEY, apiKey)
+                .addHeader("Accept", "application/json")
                 .addHeader("Content-Type", "application/json")
                 .build()
             chain.proceed(request)
         }
 
         val loggingInterceptor = HttpLoggingInterceptor().apply {
+            redactHeader(HEADER_API_KEY)
             level = if (BuildConfig.DEBUG) {
                 HttpLoggingInterceptor.Level.BASIC
             } else {
@@ -59,6 +61,7 @@ object NetworkModule {
             .connectTimeout(TIMEOUT_SECONDS, TimeUnit.SECONDS)
             .readTimeout(TIMEOUT_SECONDS, TimeUnit.SECONDS)
             .writeTimeout(TIMEOUT_SECONDS, TimeUnit.SECONDS)
+            .retryOnConnectionFailure(true)
             .build()
 
         return Retrofit.Builder()
