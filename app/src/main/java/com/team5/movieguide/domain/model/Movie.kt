@@ -12,5 +12,9 @@ data class Movie(
     val year: Int?,
     val apiRating: Double?,
     val isInWatchlist: Boolean = false,
-    val userRating: Int? = null
+    val userRating: Int? = null,
+    val genres: String? = null,
+    val countries: String? = null,
+    val durationMinutes: Int? = null,
+    val mediaType: String? = null
 )
