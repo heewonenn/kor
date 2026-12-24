@@ -1,12 +1,10 @@
 package com.team5.movieguide.data.repository
 
 import com.team5.movieguide.data.local.dao.MovieDao
-import com.team5.movieguide.data.local.entity.CachedMovieEntity
 import com.team5.movieguide.data.local.entity.UserMovieEntity
 import com.team5.movieguide.data.remote.NetworkModule
 import com.team5.movieguide.data.remote.NetworkResult
 import com.team5.movieguide.data.remote.api.KinopoiskApiService
-import com.team5.movieguide.data.remote.dto.FilmItemDto
 import com.team5.movieguide.domain.model.Movie
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
@@ -28,24 +26,12 @@ class MovieRepositoryImpl(
             dao.observeUserMovies()
         ) { cached, userMovies ->
             val userMap = userMovies.associateBy { it.movieId }
-            cached.map { entity ->
-                val user = userMap[entity.id]
-                Movie(
-                    id = entity.id,
-                    title = entity.title,
-                    posterUrl = entity.posterUrl,
-                    overview = entity.overview,
-                    year = entity.year,
-                    apiRating = entity.apiRating,
-                    isInWatchlist = user?.isInWatchlist ?: false,
-                    userRating = user?.userRating
-                )
-            }
+            cached.map { entity -> entity.toDomain(userMap[entity.id]) }
         }
     }
 
-    override suspend fun refreshNewReleases(): NetworkResult<Unit> {
-        return when (val result = NetworkModule.safeApiCall { api.getNewReleases() }) {
+    override suspend fun refreshNewReleases(collectionType: String): NetworkResult<Unit> {
+        return when (val result = NetworkModule.safeApiCall { api.getNewReleases(type = collectionType) }) {
             is NetworkResult.Success -> {
                 val entities = result.data.items.orEmpty().mapNotNull { it.toCachedEntity() }
                 if (entities.isNotEmpty()) {
@@ -58,19 +44,42 @@ class MovieRepositoryImpl(
     }
 
     override suspend fun searchMovies(query: String): NetworkResult<List<Movie>> {
+        val userMap = dao.observeUserMovies().firstOrNull().orEmpty().associateBy { it.movieId }
         return when (val result = NetworkModule.safeApiCall { api.searchMovies(query) }) {
             is NetworkResult.Success -> {
-                val movies = result.data.films.orEmpty().mapNotNull { it.toDomain() }
+                val movies = result.data.films.orEmpty().mapNotNull { dto ->
+                    dto.toDomain(userState = dto.id?.let(userMap::get))
+                }
                 NetworkResult.Success(movies)
             }
             is NetworkResult.Error -> {
                 // Offline fallback: ищем в локальном кэше Room, чтобы не падать в авиарежиме
-                val cached = dao.searchCachedMovies(query).map { it.toDomain() }
+                val cached = dao.searchCachedMovies(query).map { entity ->
+                    entity.toDomain(userState = userMap[entity.id])
+                }
                 if (cached.isNotEmpty()) {
                     NetworkResult.Success(cached)
                 } else {
                     result
                 }
+            }
+        }
+    }
+
+    override suspend fun getMovieDetails(movieId: Int): NetworkResult<Movie> {
+        val userState = dao.observeUserMovie(movieId).firstOrNull()
+        return when (val result = NetworkModule.safeApiCall { api.getMovieDetails(movieId) }) {
+            is NetworkResult.Success -> {
+                val movie = result.data.toDomain(userState = userState)
+                if (movie != null) {
+                    NetworkResult.Success(movie)
+                } else {
+                    fallbackMovieDetails(movieId, userState)
+                        ?: NetworkResult.Error("Не удалось загрузить данные фильма")
+                }
+            }
+            is NetworkResult.Error -> {
+                fallbackMovieDetails(movieId, userState) ?: result
             }
         }
     }
@@ -101,6 +110,7 @@ class MovieRepositoryImpl(
     }
 
     override suspend fun setUserRating(movie: Movie, rating: Int?) {
+        val safeRating = rating?.coerceIn(1, 10)
         val current = dao.observeUserMovie(movie.id).firstOrNull()
         val updated = UserMovieEntity(
             movieId = movie.id,
@@ -110,60 +120,19 @@ class MovieRepositoryImpl(
             year = movie.year,
             apiRating = movie.apiRating,
             isInWatchlist = current?.isInWatchlist ?: movie.isInWatchlist,
-            userRating = rating
+            userRating = safeRating
         )
         dao.upsertUserMovie(updated)
     }
 
-    private fun FilmItemDto.toCachedEntity(): CachedMovieEntity? {
-        val validId = id ?: return null
-        val displayTitle = nameRu?.takeIf { it.isNotBlank() }
-            ?: nameEn?.takeIf { it.isNotBlank() }
-            ?: nameOriginal?.takeIf { it.isNotBlank() }
-            ?: "Без названия"
-        return CachedMovieEntity(
-            id = validId,
-            title = displayTitle,
-            posterUrl = posterUrlPreview ?: posterUrl,
-            overview = description.orEmpty(),
-            year = year?.toIntOrNull(),
-            apiRating = rating?.toDoubleOrNull()
-        )
+    private suspend fun fallbackMovieDetails(
+        movieId: Int,
+        userState: UserMovieEntity?
+    ): NetworkResult<Movie>? {
+        if (userState != null) {
+            return NetworkResult.Success(userState.toDomain())
+        }
+        val cached = dao.observeCachedFeed().firstOrNull()?.firstOrNull { it.id == movieId }
+        return cached?.let { NetworkResult.Success(it.toDomain(userState = null)) }
     }
-
-    private fun FilmItemDto.toDomain(): Movie? {
-        val validId = id ?: return null
-        val displayTitle = nameRu?.takeIf { it.isNotBlank() }
-            ?: nameEn?.takeIf { it.isNotBlank() }
-            ?: nameOriginal?.takeIf { it.isNotBlank() }
-            ?: "Без названия"
-        return Movie(
-            id = validId,
-            title = displayTitle,
-            posterUrl = posterUrlPreview ?: posterUrl,
-            overview = description.orEmpty(),
-            year = year?.toIntOrNull(),
-            apiRating = rating?.toDoubleOrNull()
-        )
-    }
-
-    private fun CachedMovieEntity.toDomain() = Movie(
-        id = id,
-        title = title,
-        posterUrl = posterUrl,
-        overview = overview,
-        year = year,
-        apiRating = apiRating
-    )
-
-    private fun UserMovieEntity.toDomain() = Movie(
-        id = movieId,
-        title = title,
-        posterUrl = posterUrl,
-        overview = overview,
-        year = year,
-        apiRating = apiRating,
-        isInWatchlist = isInWatchlist,
-        userRating = userRating
-    )
 }
