@@ -97,7 +97,7 @@ class MovieRepositoryTest {
     }
 
     @Test
-    fun `setUserRating clamps rating into 1..10 and persists via Room`() = runTest {
+    fun `setUserRating clamps rating into 1 to 10 and persists via Room`() = runTest {
         val movie = Movie(
             id = 7,
             title = "Начало",
