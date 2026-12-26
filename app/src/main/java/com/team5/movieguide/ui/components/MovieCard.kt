@@ -31,7 +31,6 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
@@ -58,15 +57,7 @@ fun MovieCard(
                 .aspectRatio(2f / 3f)
                 .clip(RoundedCornerShape(14.dp))
         ) {
-            PosterPlaceholder(movie.title, Modifier.matchParentSize())
-            if (!movie.posterUrl.isNullOrBlank()) {
-                AsyncImage(
-                    model = movie.posterUrl,
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.matchParentSize()
-                )
-            }
+            MoviePoster(movie, Modifier.matchParentSize())
             movie.apiRating?.takeIf { it in 0.0..10.0 }?.let { rating ->
                 RatingBadge(rating, Modifier.align(Alignment.TopStart).padding(8.dp))
             }
@@ -98,30 +89,41 @@ fun MovieCard(
 }
 
 @Composable
-private fun PosterPlaceholder(title: String, modifier: Modifier) {
+internal fun MoviePoster(movie: Movie, modifier: Modifier, featured: Boolean = false) {
+    Box(modifier) {
+        PosterPlaceholder(Modifier.matchParentSize(), featured)
+        if (!movie.posterUrl.isNullOrBlank()) {
+            AsyncImage(
+                model = movie.posterUrl,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.matchParentSize()
+            )
+        }
+    }
+}
+
+@Composable
+private fun PosterPlaceholder(modifier: Modifier, featured: Boolean) {
     val colors = MaterialTheme.colorScheme
     Column(
         modifier = modifier
             .clearAndSetSemantics {}
             .background(Brush.linearGradient(listOf(colors.primaryContainer, colors.surfaceContainerHigh)))
             .padding(12.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
-        horizontalAlignment = Alignment.CenterHorizontally
+        verticalArrangement = Arrangement.spacedBy(6.dp, if (featured) Alignment.Top else Alignment.CenterVertically),
+        horizontalAlignment = if (featured) Alignment.End else Alignment.CenterHorizontally
     ) {
-        Icon(Icons.Outlined.Movie, contentDescription = null, tint = colors.onSurfaceVariant)
-        Text(
-            title,
-            style = MaterialTheme.typography.titleSmall,
-            color = colors.onSurface,
-            textAlign = TextAlign.Center,
-            maxLines = 3,
-            overflow = TextOverflow.Ellipsis
+        Icon(
+            Icons.Outlined.Movie, contentDescription = null, tint = colors.onSurfaceVariant,
+            modifier = Modifier.size(if (featured) 48.dp else 24.dp)
         )
+        if (!featured) Text("KÖR", style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
     }
 }
 
 @Composable
-private fun RatingBadge(rating: Double, modifier: Modifier) {
+internal fun RatingBadge(rating: Double, modifier: Modifier = Modifier) {
     val value = String.format(Locale.getDefault(), "%.1f", rating)
     Row(
         modifier = modifier
@@ -137,7 +139,7 @@ private fun RatingBadge(rating: Double, modifier: Modifier) {
 }
 
 @Composable
-private fun Bookmark(movie: Movie, onToggle: ((Movie) -> Unit)?, modifier: Modifier) {
+internal fun Bookmark(movie: Movie, onToggle: ((Movie) -> Unit)?, modifier: Modifier = Modifier) {
     val saved = movie.isInWatchlist
     val icon: @Composable () -> Unit = {
         Icon(
