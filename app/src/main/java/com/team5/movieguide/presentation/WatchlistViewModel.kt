@@ -5,11 +5,13 @@ import androidx.lifecycle.viewModelScope
 import com.team5.movieguide.data.repository.MovieRepository
 import com.team5.movieguide.domain.model.Movie
 import com.team5.movieguide.domain.model.UiState
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -30,18 +32,15 @@ class WatchlistViewModel(
     private val _filter = MutableStateFlow(WatchlistFilter.ALL)
     val filter: StateFlow<WatchlistFilter> = _filter.asStateFlow()
 
-    val uiState: StateFlow<UiState<List<Movie>>> = combine(
-        repository.observeWatchlist(),
-        _filter
-    ) { movies, currentFilter ->
-        val filtered = when (currentFilter) {
-            WatchlistFilter.ALL -> movies
-            WatchlistFilter.WATCHLIST_ONLY -> movies.filter { it.isInWatchlist }
-            WatchlistFilter.RATED_ONLY -> movies
-                .filter { it.userRating != null }
-                .sortedByDescending { it.userRating }
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val uiState: StateFlow<UiState<List<Movie>>> = _filter.flatMapLatest { currentFilter ->
+        when (currentFilter) {
+            WatchlistFilter.ALL -> repository.observeWatchlist()
+            WatchlistFilter.WATCHLIST_ONLY -> repository.observeWatchlistOnly()
+            WatchlistFilter.RATED_ONLY -> repository.observeRatedMovies()
         }
-        if (filtered.isEmpty()) UiState.Empty else UiState.Success(filtered)
+    }.map { movies ->
+        if (movies.isEmpty()) UiState.Empty else UiState.Success(movies)
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),

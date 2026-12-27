@@ -115,4 +115,31 @@ class MovieRepositoryTest {
         assertEquals(10, savedSlot.captured.userRating)
         assertEquals(7, savedSlot.captured.movieId)
     }
+
+    @Test
+    fun `offline details load a single cached movie by id`() = runTest {
+        every { dao.observeUserMovie(7) } returns flowOf(null)
+        coEvery { api.getMovieDetails(7) } throws IOException("Offline")
+        coEvery { dao.getCachedMovieById(7) } returns CachedMovieEntity(7, "Начало", null, "", 2010, 8.7)
+
+        val result = repository.getMovieDetails(7)
+
+        assertTrue(result is NetworkResult.Success)
+        assertEquals(7, (result as NetworkResult.Success).data.id)
+    }
+
+    @Test
+    fun `removing a bookmark keeps the rating until it is cleared`() = runTest {
+        val movie = Movie(7, "Начало", null, "", 2010, 8.7)
+        val saved = UserMovieEntity(7, "Начало", null, "", 2010, 8.7, true, 9)
+        every { dao.observeUserMovie(7) } returns flowOf(saved)
+
+        repository.toggleWatchlist(movie)
+        coVerify { dao.upsertUserMovie(match { !it.isInWatchlist && it.userRating == 9 }) }
+        coVerify(exactly = 0) { dao.deleteUserMovieById(any()) }
+
+        every { dao.observeUserMovie(7) } returns flowOf(saved.copy(isInWatchlist = false))
+        repository.setUserRating(movie, null)
+        coVerify(exactly = 1) { dao.deleteUserMovieById(7) }
+    }
 }

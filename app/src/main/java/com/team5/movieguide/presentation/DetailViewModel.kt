@@ -38,8 +38,8 @@ class DetailViewModel(
         when {
             base != null -> {
                 val merged = base.copy(
-                    isInWatchlist = userState?.isInWatchlist ?: base.isInWatchlist,
-                    userRating = userState?.userRating ?: base.userRating
+                    isInWatchlist = userState?.isInWatchlist ?: false,
+                    userRating = userState?.userRating
                 )
                 UiState.Success(
                     data = merged,

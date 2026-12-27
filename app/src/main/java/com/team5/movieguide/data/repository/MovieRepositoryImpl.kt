@@ -90,6 +90,12 @@ class MovieRepositoryImpl(
         }
     }
 
+    override fun observeWatchlistOnly(): Flow<List<Movie>> =
+        dao.observeWatchlistOnly().map { list -> list.map { it.toDomain() } }
+
+    override fun observeRatedMovies(): Flow<List<Movie>> =
+        dao.observeRatedMovies().map { list -> list.map { it.toDomain() } }
+
     override fun observeMovieUserState(movieId: Int): Flow<Movie?> {
         return dao.observeUserMovie(movieId).map { it?.toDomain() }
     }
@@ -103,10 +109,10 @@ class MovieRepositoryImpl(
             overview = movie.overview,
             year = movie.year,
             apiRating = movie.apiRating,
-            isInWatchlist = !(current?.isInWatchlist ?: movie.isInWatchlist),
-            userRating = current?.userRating ?: movie.userRating
+            isInWatchlist = !(current?.isInWatchlist ?: false),
+            userRating = current?.userRating
         )
-        dao.upsertUserMovie(updated)
+        saveUserMovie(updated)
     }
 
     override suspend fun setUserRating(movie: Movie, rating: Int?) {
@@ -119,10 +125,18 @@ class MovieRepositoryImpl(
             overview = movie.overview,
             year = movie.year,
             apiRating = movie.apiRating,
-            isInWatchlist = current?.isInWatchlist ?: movie.isInWatchlist,
+            isInWatchlist = current?.isInWatchlist ?: false,
             userRating = safeRating
         )
-        dao.upsertUserMovie(updated)
+        saveUserMovie(updated)
+    }
+
+    private suspend fun saveUserMovie(movie: UserMovieEntity) {
+        if (!movie.isInWatchlist && movie.userRating == null) {
+            dao.deleteUserMovieById(movie.movieId)
+        } else {
+            dao.upsertUserMovie(movie)
+        }
     }
 
     private suspend fun fallbackMovieDetails(
@@ -132,7 +146,7 @@ class MovieRepositoryImpl(
         if (userState != null) {
             return NetworkResult.Success(userState.toDomain())
         }
-        val cached = dao.observeCachedFeed().firstOrNull()?.firstOrNull { it.id == movieId }
+        val cached = dao.getCachedMovieById(movieId)
         return cached?.let { NetworkResult.Success(it.toDomain(userState = null)) }
     }
 }
