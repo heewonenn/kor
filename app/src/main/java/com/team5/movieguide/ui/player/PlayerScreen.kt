@@ -5,6 +5,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.sp
 import android.net.Uri
+import android.view.LayoutInflater
+import android.view.ViewGroup
 import androidx.annotation.OptIn
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -40,6 +42,7 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
 import coil.compose.AsyncImage
 import com.team5.movieguide.MovieGuideApp
+import com.team5.movieguide.R
 import com.team5.movieguide.data.streaming.*
 import kotlinx.coroutines.delay
 
@@ -69,9 +72,10 @@ fun PlayerScreen(
 
     var subtitleLanguage by remember(settings.defaultSubtitles) { mutableStateOf(settings.defaultSubtitles) }
     var actors by remember(movieId) { mutableStateOf<List<ActorInfo>>(emptyList()) }
-    var isPlaying by remember { mutableStateOf(true) }
+    var isPlaying by remember { mutableStateOf(false) }
+    var isPausedByUser by remember { mutableStateOf(false) }
     var positionMs by remember { mutableLongStateOf(0L) }
-    var durationMs by remember { mutableLongStateOf(15_000L) }
+    var durationMs by remember { mutableLongStateOf(25_000L) }
     var showXRayManually by remember { mutableStateOf(false) }
     var autoSkippedIntroForEpisode by remember(currentEpisodeIndex) { mutableStateOf(false) }
 
@@ -86,7 +90,9 @@ fun PlayerScreen(
     }
 
     LaunchedEffect(currentEpisodeIndex, localUri) {
-        val uri = localUri ?: Uri.parse(currentEpisode.streamUrl)
+        isPausedByUser = false
+        val bundledUri = Uri.parse("android.resource://${context.packageName}/${R.raw.kor_demo_video}")
+        val uri = localUri ?: bundledUri
         exoPlayer.setMediaItem(MediaItem.fromUri(uri))
         exoPlayer.prepare()
         exoPlayer.playWhenReady = true
@@ -96,10 +102,16 @@ fun PlayerScreen(
         val listener = object : Player.Listener {
             override fun onIsPlayingChanged(playing: Boolean) {
                 isPlaying = playing
-                if (playing) showXRayManually = false
+                if (playing) {
+                    isPausedByUser = false
+                    showXRayManually = false
+                }
             }
 
             override fun onPlaybackStateChanged(playbackState: Int) {
+                if (playbackState == Player.STATE_READY && !exoPlayer.playWhenReady) {
+                    isPausedByUser = true
+                }
                 if (playbackState == Player.STATE_ENDED && settings.autoPlayNextEpisode) {
                     if (currentEpisodeIndex < episodes.lastIndex) {
                         currentEpisodeIndex += 1
@@ -136,7 +148,7 @@ fun PlayerScreen(
     val currentSong = StreamingCatalog.soundtrackAt(positionMs)
     val isInIntro = positionMs in currentEpisode.introStartMs..currentEpisode.introEndMs
     val isInCredits = positionMs >= currentEpisode.creditsStartMs && durationMs > currentEpisode.creditsStartMs
-    val showXRay = !isPlaying || showXRayManually
+    val showXRay = isPausedByUser || showXRayManually
     val downloadEntry = downloads[app.container.downloadManager.keyFor(movieId, currentEpisodeIndex)]
 
     Column(
@@ -179,15 +191,30 @@ fun PlayerScreen(
             Box(Modifier.fillMaxSize().background(Color.Black)) {
                 AndroidView(
                     factory = { ctx ->
-                        PlayerView(ctx).apply {
+                        (LayoutInflater.from(ctx).inflate(R.layout.view_exo_player, null) as PlayerView).apply {
+                            layoutParams = ViewGroup.LayoutParams(
+                                ViewGroup.LayoutParams.MATCH_PARENT,
+                                ViewGroup.LayoutParams.MATCH_PARENT
+                            )
                             player = exoPlayer
                             useController = false
+                        }
+                    },
+                    update = { view ->
+                        if (view.player !== exoPlayer) {
+                            view.player = exoPlayer
                         }
                     },
                     modifier = Modifier
                         .fillMaxSize()
                         .clickable {
-                            if (exoPlayer.isPlaying) exoPlayer.pause() else exoPlayer.play()
+                            if (exoPlayer.isPlaying) {
+                                exoPlayer.pause()
+                                isPausedByUser = true
+                            } else {
+                                isPausedByUser = false
+                                exoPlayer.play()
+                            }
                         }
                 )
 
@@ -304,7 +331,15 @@ fun PlayerScreen(
                             Icon(Icons.Default.Replay10, contentDescription = "-10 сек")
                         }
                         FilledIconButton(
-                            onClick = { if (exoPlayer.isPlaying) exoPlayer.pause() else exoPlayer.play() },
+                            onClick = {
+                                if (exoPlayer.isPlaying) {
+                                    exoPlayer.pause()
+                                    isPausedByUser = true
+                                } else {
+                                    isPausedByUser = false
+                                    exoPlayer.play()
+                                }
+                            },
                         modifier = Modifier.size(50.dp),
                         colors = IconButtonDefaults.filledIconButtonColors(containerColor = MaterialTheme.colorScheme.primaryContainer,
                             contentColor = MaterialTheme.colorScheme.onPrimaryContainer)
