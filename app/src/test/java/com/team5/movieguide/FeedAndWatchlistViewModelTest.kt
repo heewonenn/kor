@@ -17,6 +17,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
@@ -102,20 +103,22 @@ class FeedAndWatchlistViewModelTest {
             Movie(3, "И в закладках, и оценен", null, "", 2022, 8.4, isInWatchlist = true, userRating = 10)
         )
         val repository = mockk<MovieRepository>()
+        every { repository.observeWatchlistOnly() } returns flowOf(listOf(movies[0], movies[2]))
+        every { repository.observeRatedMovies() } returns flowOf(listOf(movies[2], movies[1]))
         every { repository.observeWatchlist() } returns flowOf(movies)
 
         val viewModel = WatchlistViewModel(repository = repository)
         val collectJob = backgroundScope.launch { viewModel.uiState.collect {} }
-        advanceUntilIdle()
+        runCurrent()
 
         assertEquals(3, (viewModel.uiState.value as UiState.Success).data.size)
 
         viewModel.onFilterChange(WatchlistFilter.WATCHLIST_ONLY)
-        advanceUntilIdle()
-        assertEquals(2, (viewModel.uiState.value as UiState.Success).data.size)
+        runCurrent()
+        assertEquals(listOf(movies[0], movies[2]), (viewModel.uiState.value as UiState.Success).data)
 
         viewModel.onFilterChange(WatchlistFilter.RATED_ONLY)
-        advanceUntilIdle()
+        runCurrent()
         val rated = (viewModel.uiState.value as UiState.Success).data
         assertEquals(2, rated.size)
         assertEquals(10, rated.first().userRating)
