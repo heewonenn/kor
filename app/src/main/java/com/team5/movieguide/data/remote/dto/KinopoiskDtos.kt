@@ -128,3 +128,36 @@ data class StaffMemberDto(
             ?: nameEn?.takeIf { it.isNotBlank() }
             ?: "Актёр"
 }
+
+/**
+ * Ответ эндпоинта GET /api/v2.2/films/{id}/videos (официальные трейлеры и фрагменты).
+ */
+data class FilmVideosResponseDto(
+    @SerializedName("total") val total: Int? = null,
+    @SerializedName("items") val items: List<FilmVideoDto>? = null
+)
+
+data class FilmVideoDto(
+    @SerializedName("url") val url: String? = null,
+    @SerializedName("name") val name: String? = null,
+    @SerializedName("site") val site: String? = null
+) {
+    fun toEmbedUrl(): String? {
+        val raw = url?.trim()?.takeIf { it.startsWith("http") } ?: return null
+        if (site.equals("KINOPOISK_WIDGET", ignoreCase = true) || raw.contains("widgets.kinopoisk.ru")) {
+            return raw
+        }
+        if (site.equals("YOUTUBE", ignoreCase = true) || raw.contains("youtube.com") || raw.contains("youtu.be")) {
+            val videoId = when {
+                raw.contains("v=") -> raw.substringAfter("v=").substringBefore("&")
+                raw.contains("youtu.be/") -> raw.substringAfter("youtu.be/").substringBefore("?")
+                raw.contains("/embed/") -> raw.substringAfter("/embed/").substringBefore("?")
+                else -> null
+            }?.takeIf { it.isNotBlank() }
+            if (videoId != null) {
+                return "https://www.youtube.com/embed/$videoId?autoplay=1&playsinline=1"
+            }
+        }
+        return null
+    }
+}
