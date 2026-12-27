@@ -40,6 +40,12 @@ data class ActorInfo(
     val photoUrl: String?
 )
 
+data class TrailerItem(
+    val name: String,
+    val embedUrl: String,
+    val site: String
+)
+
 /**
  * Каталог открытых демо-видеопотоков (HTTPS MP4), таймкодов титров/заставок,
  * субтитров и саундтреков для демонстрации плеера, офлайн-загрузки и X-Ray на паузе.

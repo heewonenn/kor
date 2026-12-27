@@ -1,6 +1,7 @@
 package com.team5.movieguide.data.remote.api
 
 import com.team5.movieguide.data.remote.dto.FilmItemDto
+import com.team5.movieguide.data.remote.dto.FilmVideosResponseDto
 import com.team5.movieguide.data.remote.dto.FilmsCollectionResponseDto
 import com.team5.movieguide.data.remote.dto.SearchResponseDto
 import com.team5.movieguide.data.remote.dto.StaffMemberDto
@@ -58,4 +59,12 @@ interface KinopoiskApiService {
     suspend fun getMovieStaff(
         @Query("filmId") filmId: Int
     ): List<StaffMemberDto>
+
+    /**
+     * Получение официальных трейлеров и фрагментов фильма (Kinopoisk Widget / YouTube).
+     */
+    @GET("api/v2.2/films/{id}/videos")
+    suspend fun getMovieVideos(
+        @Path("id") id: Int
+    ): FilmVideosResponseDto
 }

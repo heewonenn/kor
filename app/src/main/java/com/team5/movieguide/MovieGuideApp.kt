@@ -16,6 +16,7 @@ import com.team5.movieguide.data.repository.MovieRepositoryImpl
 import com.team5.movieguide.data.streaming.ActorInfo
 import com.team5.movieguide.data.streaming.DownloadManagerStore
 import com.team5.movieguide.data.streaming.StreamingCatalog
+import com.team5.movieguide.data.streaming.TrailerItem
 import com.team5.movieguide.data.streaming.UserPreferencesStore
 
 /**
@@ -70,6 +71,37 @@ class AppContainer(application: Application, val suffix: String, user: FirebaseU
                 actors.ifEmpty { StreamingCatalog.fallbackActors() }
             }
             is NetworkResult.Error -> StreamingCatalog.fallbackActors()
+        }
+    }
+
+    /**
+     * Загружает официальные встроенные трейлеры фильма из Kinopoisk API (/api/v2.2/films/{id}/videos).
+     */
+    suspend fun fetchTrailers(movieId: Int): List<TrailerItem> {
+        return when (val res = NetworkModule.safeApiCall { apiService.getMovieVideos(movieId) }) {
+            is NetworkResult.Success -> {
+                res.data.items.orEmpty()
+                    .mapNotNull { dto ->
+                        val embed = dto.toEmbedUrl() ?: return@mapNotNull null
+                        TrailerItem(
+                            name = dto.name?.takeIf { it.isNotBlank() } ?: "Трейлер",
+                            embedUrl = embed,
+                            site = dto.site.orEmpty()
+                        )
+                    }
+                    .sortedBy { item ->
+                        val isKp = item.site.equals("KINOPOISK_WIDGET", ignoreCase = true)
+                        val isMainTrailer = item.name.contains("трейлер", ignoreCase = true)
+                        when {
+                            isKp && isMainTrailer -> 0
+                            isKp -> 1
+                            isMainTrailer -> 2
+                            else -> 3
+                        }
+                    }
+                    .take(6)
+            }
+            is NetworkResult.Error -> emptyList()
         }
     }
 }

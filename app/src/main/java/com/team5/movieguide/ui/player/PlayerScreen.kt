@@ -4,9 +4,13 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.sp
+import android.annotation.SuppressLint
 import android.net.Uri
 import android.view.LayoutInflater
 import android.view.ViewGroup
+import android.webkit.WebChromeClient
+import android.webkit.WebView
+import android.webkit.WebViewClient
 import androidx.annotation.OptIn
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -72,6 +76,9 @@ fun PlayerScreen(
 
     var subtitleLanguage by remember(settings.defaultSubtitles) { mutableStateOf(settings.defaultSubtitles) }
     var actors by remember(movieId) { mutableStateOf<List<ActorInfo>>(emptyList()) }
+    var trailers by remember(movieId) { mutableStateOf<List<TrailerItem>>(emptyList()) }
+    var selectedTrailerIndex by remember(movieId) { mutableIntStateOf(0) }
+    var useTrailerMode by remember(movieId, localUri) { mutableStateOf(false) }
     var isPlaying by remember { mutableStateOf(false) }
     var isPausedByUser by remember { mutableStateOf(false) }
     var positionMs by remember { mutableLongStateOf(0L) }
@@ -81,11 +88,18 @@ fun PlayerScreen(
 
     LaunchedEffect(movieId) {
         actors = app.container.fetchActorsForXRay(movieId)
+        val loadedTrailers = app.container.fetchTrailers(movieId)
+        trailers = loadedTrailers
+        if (loadedTrailers.isNotEmpty() && localUri == null) {
+            useTrailerMode = true
+        }
     }
+
+    val activeTrailer = trailers.getOrNull(selectedTrailerIndex)
 
     val exoPlayer = remember(context) {
         ExoPlayer.Builder(context).build().apply {
-            playWhenReady = true
+            playWhenReady = false
         }
     }
 
@@ -95,7 +109,15 @@ fun PlayerScreen(
         val uri = localUri ?: bundledUri
         exoPlayer.setMediaItem(MediaItem.fromUri(uri))
         exoPlayer.prepare()
-        exoPlayer.playWhenReady = true
+        exoPlayer.playWhenReady = !useTrailerMode
+    }
+
+    LaunchedEffect(useTrailerMode) {
+        if (useTrailerMode) {
+            exoPlayer.pause()
+        } else {
+            exoPlayer.play()
+        }
     }
 
     DisposableEffect(exoPlayer) {
@@ -189,34 +211,41 @@ fun PlayerScreen(
 
         StreamingPanes(video = {
             Box(Modifier.fillMaxSize().background(Color.Black)) {
-                AndroidView(
-                    factory = { ctx ->
-                        (LayoutInflater.from(ctx).inflate(R.layout.view_exo_player, null) as PlayerView).apply {
-                            layoutParams = ViewGroup.LayoutParams(
-                                ViewGroup.LayoutParams.MATCH_PARENT,
-                                ViewGroup.LayoutParams.MATCH_PARENT
-                            )
-                            player = exoPlayer
-                            useController = false
-                        }
-                    },
-                    update = { view ->
-                        if (view.player !== exoPlayer) {
-                            view.player = exoPlayer
-                        }
-                    },
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .clickable {
-                            if (exoPlayer.isPlaying) {
-                                exoPlayer.pause()
-                                isPausedByUser = true
-                            } else {
-                                isPausedByUser = false
-                                exoPlayer.play()
+                if (useTrailerMode && activeTrailer != null) {
+                    TrailerWebView(
+                        embedUrl = activeTrailer.embedUrl,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                } else {
+                    AndroidView(
+                        factory = { ctx ->
+                            (LayoutInflater.from(ctx).inflate(R.layout.view_exo_player, null) as PlayerView).apply {
+                                layoutParams = ViewGroup.LayoutParams(
+                                    ViewGroup.LayoutParams.MATCH_PARENT,
+                                    ViewGroup.LayoutParams.MATCH_PARENT
+                                )
+                                player = exoPlayer
+                                useController = false
                             }
-                        }
-                )
+                        },
+                        update = { view ->
+                            if (view.player !== exoPlayer) {
+                                view.player = exoPlayer
+                            }
+                        },
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .clickable {
+                                if (exoPlayer.isPlaying) {
+                                    exoPlayer.pause()
+                                    isPausedByUser = true
+                                } else {
+                                    isPausedByUser = false
+                                    exoPlayer.play()
+                                }
+                            }
+                    )
+                }
 
                 Row(
                     modifier = Modifier
@@ -361,6 +390,20 @@ fun PlayerScreen(
                     }
 
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (trailers.isNotEmpty()) {
+                            item {
+                                FilterChip(
+                                    shape = RoundedCornerShape(50),
+                                    selected = useTrailerMode,
+                                    onClick = {
+                                        useTrailerMode = !useTrailerMode
+                                        if (useTrailerMode) showXRayManually = false
+                                    },
+                                    label = { Text(if (useTrailerMode) "Трейлер фильма ✓" else "Включить трейлер") },
+                                    leadingIcon = { Icon(Icons.Default.Movie, null, modifier = Modifier.size(18.dp)) }
+                                )
+                            }
+                        }
                         item {
                             FilterChip(
                                 shape = RoundedCornerShape(50),
@@ -585,4 +628,46 @@ internal fun XRayPanel(title: String, artist: String, actors: List<ActorInfo>, r
             }
         }
     }
+}
+
+@SuppressLint("SetJavaScriptEnabled")
+@Composable
+private fun TrailerWebView(
+    embedUrl: String,
+    modifier: Modifier = Modifier
+) {
+    val context = LocalContext.current
+    val webView = remember(context) {
+        WebView(context).apply {
+            layoutParams = ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            )
+            setBackgroundColor(android.graphics.Color.BLACK)
+            settings.javaScriptEnabled = true
+            settings.domStorageEnabled = true
+            settings.mediaPlaybackRequiresUserGesture = false
+            settings.loadWithOverviewMode = true
+            settings.useWideViewPort = true
+            webChromeClient = WebChromeClient()
+            webViewClient = WebViewClient()
+        }
+    }
+
+    LaunchedEffect(embedUrl) {
+        webView.loadUrl(embedUrl)
+    }
+
+    DisposableEffect(webView) {
+        onDispose {
+            webView.stopLoading()
+            webView.loadUrl("about:blank")
+            webView.destroy()
+        }
+    }
+
+    AndroidView(
+        factory = { webView },
+        modifier = modifier
+    )
 }
