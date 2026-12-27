@@ -47,59 +47,57 @@ data class ActorInfo(
 object StreamingCatalog {
 
     private val sampleStreams = listOf(
-        "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4",
-        "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerEscapes.mp4",
-        "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerFun.mp4",
-        "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerJoyrides.mp4",
-        "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4"
+        "https://storage.googleapis.com/exoplayer-test-media-1/mp4/android-screens-25s.mp4",
+        "https://storage.googleapis.com/exoplayer-test-media-0/BigBuckBunny_320x180.mp4",
+        "https://storage.googleapis.com/exoplayer-test-media-1/gen-3/screens/dash-vod-single-segment/video-avc-baseline-480.mp4",
+        "https://storage.googleapis.com/exoplayer-test-media-1/mp4/frame-counter-one-hour.mp4"
     )
 
     fun episodesFor(movieId: Int, baseTitle: String): List<EpisodeItem> {
-        val offset = kotlin.math.abs(movieId) % sampleStreams.size
         return listOf(
             EpisodeItem(
                 index = 0,
                 season = 1,
                 number = 1,
-                title = "Серия 1 · Начало ($baseTitle)",
-                durationLabel = "0:15 · HD",
-                streamUrl = sampleStreams[offset % sampleStreams.size],
-                introStartMs = 1_500L,
-                introEndMs = 6_000L,
-                creditsStartMs = 11_000L
+                title = "$baseTitle · Основной просмотр",
+                durationLabel = "Full HD · Русский / Original",
+                streamUrl = sampleStreams[0],
+                introStartMs = 2_000L,
+                introEndMs = 8_000L,
+                creditsStartMs = 19_000L
             ),
             EpisodeItem(
                 index = 1,
                 season = 1,
                 number = 2,
-                title = "Серия 2 · Поворот сюжета",
-                durationLabel = "0:15 · HD",
-                streamUrl = sampleStreams[(offset + 1) % sampleStreams.size],
-                introStartMs = 1_500L,
-                introEndMs = 6_000L,
-                creditsStartMs = 11_000L
+                title = "Серия 2 · Продолжение",
+                durationLabel = "Full HD · Субтитры RU/EN",
+                streamUrl = sampleStreams[1],
+                introStartMs = 2_000L,
+                introEndMs = 8_000L,
+                creditsStartMs = 19_000L
             ),
             EpisodeItem(
                 index = 2,
                 season = 1,
                 number = 3,
                 title = "Серия 3 · Развязка",
-                durationLabel = "1:00 · Full HD",
-                streamUrl = sampleStreams[(offset + 2) % sampleStreams.size],
+                durationLabel = "Full HD · Субтитры RU/EN",
+                streamUrl = sampleStreams[2],
                 introStartMs = 2_000L,
-                introEndMs = 12_000L,
-                creditsStartMs = 45_000L
+                introEndMs = 8_000L,
+                creditsStartMs = 19_000L
             ),
             EpisodeItem(
                 index = 3,
                 season = 1,
                 number = 4,
-                title = "Серия 4 · Финал сезона",
-                durationLabel = "9:56 · Full HD",
-                streamUrl = sampleStreams[4],
-                introStartMs = 3_000L,
-                introEndMs = 18_000L,
-                creditsStartMs = 540_000L
+                title = "Серия 4 · Финал",
+                durationLabel = "Full HD · Субтитры RU/EN",
+                streamUrl = sampleStreams[3],
+                introStartMs = 2_000L,
+                introEndMs = 8_000L,
+                creditsStartMs = 19_000L
             )
         )
     }

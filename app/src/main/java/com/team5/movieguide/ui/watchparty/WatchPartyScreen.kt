@@ -7,7 +7,10 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import com.team5.movieguide.ui.player.StreamingPanes
+import com.team5.movieguide.R
 import android.net.Uri
+import android.view.LayoutInflater
+import android.view.ViewGroup
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.annotation.OptIn
 import androidx.compose.foundation.background
@@ -196,10 +199,12 @@ fun WatchPartyScreen(
             }
         } else {
 
-            val episode = remember(movieId, movieTitle) { StreamingCatalog.episodesFor(movieId, movieTitle).first() }
+            val bundledUri = remember(context) {
+                Uri.parse("android.resource://${context.packageName}/${R.raw.kor_demo_video}")
+            }
             val exoPlayer = remember(context, roomCode) {
                 ExoPlayer.Builder(context).build().apply {
-                    setMediaItem(MediaItem.fromUri(Uri.parse(episode.streamUrl)))
+                    setMediaItem(MediaItem.fromUri(bundledUri))
                     prepare()
                     playWhenReady = true
                 }
@@ -222,9 +227,18 @@ fun WatchPartyScreen(
                 Box(Modifier.fillMaxSize().background(Color.Black)) {
                     AndroidView(
                         factory = { ctx ->
-                            PlayerView(ctx).apply {
+                            (LayoutInflater.from(ctx).inflate(R.layout.view_exo_player, null) as PlayerView).apply {
+                                layoutParams = ViewGroup.LayoutParams(
+                                    ViewGroup.LayoutParams.MATCH_PARENT,
+                                    ViewGroup.LayoutParams.MATCH_PARENT
+                                )
                                 player = exoPlayer
                                 useController = true
+                            }
+                        },
+                        update = { view ->
+                            if (view.player !== exoPlayer) {
+                                view.player = exoPlayer
                             }
                         },
                         modifier = Modifier.fillMaxSize()
