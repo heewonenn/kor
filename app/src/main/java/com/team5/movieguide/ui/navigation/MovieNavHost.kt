@@ -1,10 +1,13 @@
 package com.team5.movieguide.ui.navigation
 
+import android.net.Uri
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.Movie
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.WorkspacePremium
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -18,34 +21,54 @@ import androidx.navigation.NavType
 import androidx.navigation.compose.*
 import androidx.navigation.navArgument
 import com.team5.movieguide.MovieGuideApp
+import com.team5.movieguide.data.streaming.StreamingCatalog
 import com.team5.movieguide.domain.model.Movie
 import com.team5.movieguide.domain.model.UiState
 import com.team5.movieguide.presentation.*
-import com.team5.movieguide.ui.feed.FeedScreen
-import com.team5.movieguide.ui.search.SearchScreen
-import com.team5.movieguide.ui.watchlist.WatchlistScreen
+import com.team5.movieguide.ui.account.AccountScreen
 import com.team5.movieguide.ui.detail.DetailScreen
+import com.team5.movieguide.ui.feed.FeedScreen
+import com.team5.movieguide.ui.player.PlayerScreen
+import com.team5.movieguide.ui.search.SearchScreen
+import com.team5.movieguide.ui.subscriptions.SubscriptionsScreen
+import com.team5.movieguide.ui.watchlist.WatchlistScreen
+import com.team5.movieguide.ui.watchparty.WatchPartyScreen
 
 private data class BottomTab(val route: String, val label: String, val icon: ImageVector)
 
 private val tabs = listOf(
     BottomTab("feed", "Новинки", Icons.Default.Movie),
     BottomTab("search", "Поиск", Icons.Default.Search),
-    BottomTab("watchlist", "Буду смотреть", Icons.Default.Bookmark)
+    BottomTab("watchlist", "Моё", Icons.Default.Bookmark),
+    BottomTab("subscriptions", "Подписки", Icons.Default.WorkspacePremium),
+    BottomTab("account", "Аккаунт", Icons.Default.Person)
 )
 
 @Composable
 fun MovieNavHost() {
     val app = LocalContext.current.applicationContext as MovieGuideApp
     val repository = app.container.movieRepository
+    val downloadManager = app.container.downloadManager
     val factory = remember(repository) { MovieViewModelFactory(repository) }
     val feed: FeedViewModel = viewModel(factory = factory)
     val nav = rememberNavController()
     val entry by nav.currentBackStackEntryAsState()
     val route = entry?.destination?.route
     var searchText by rememberSaveable { mutableStateOf("") }
+
     val openMovie: (Int) -> Unit = { id ->
         nav.navigate("detail/$id") { launchSingleTop = true }
+    }
+    val openPlayer: (Int, String, String?, Int) -> Unit = { id, title, poster, ep ->
+        val encodedTitle = Uri.encode(title)
+        val encodedPoster = Uri.encode(poster.orEmpty())
+        nav.navigate("player/$id?title=$encodedTitle&poster=$encodedPoster&episode=$ep") {
+            launchSingleTop = true
+        }
+    }
+    val openWatchParty: (Int, String) -> Unit = { id, title ->
+        val encodedTitle = Uri.encode(title)
+        nav.navigate("watchparty/$id?title=$encodedTitle") { launchSingleTop = true }
     }
 
     Scaffold(
@@ -67,7 +90,7 @@ fun MovieNavHost() {
                             },
                             icon = { Icon(tab.icon, contentDescription = null) },
                             label = {
-                                Text(tab.label, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                Text(tab.label, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                         )
                     }
@@ -118,6 +141,26 @@ fun MovieNavHost() {
                     }
                 )
             }
+            composable("subscriptions") {
+                SubscriptionsScreen()
+            }
+            composable("account") {
+                val downloads by downloadManager.downloads.collectAsStateWithLifecycle()
+                AccountScreen(
+                    onOpenSubscriptions = {
+                        nav.navigate("subscriptions") {
+                            popUpTo(nav.graph.startDestinationId) { saveState = true }
+                            launchSingleTop = true
+                            restoreState = true
+                        }
+                    },
+                    onOpenWatchParty = { openWatchParty(258687, "Интерстеллар") },
+                    onPlayDownloaded = { movieId, epIdx ->
+                        val entryItem = downloads[downloadManager.keyFor(movieId, epIdx)]
+                        openPlayer(movieId, entryItem?.movieTitle ?: "Фильм", entryItem?.posterUrl, epIdx)
+                    }
+                )
+            }
             composable(
                 "detail/{movieId}",
                 arguments = listOf(navArgument("movieId") { type = NavType.IntType })
@@ -130,6 +173,7 @@ fun MovieNavHost() {
                 val userState by remember(id, repository) {
                     repository.observeMovieUserState(id)
                 }.collectAsStateWithLifecycle(initialValue = null)
+                val downloads by downloadManager.downloads.collectAsStateWithLifecycle()
                 val current = state
                 val saved = userState
                 val display = if (current is UiState.Success && saved != null) {
@@ -144,7 +188,53 @@ fun MovieNavHost() {
                     onToggleWatchlist = {
                         if (display is UiState.Success) feed.onToggleWatchlist(display.data)
                     },
-                    onRate = detail::onSetUserRating
+                    onRate = detail::onSetUserRating,
+                    downloadEntry = downloads[downloadManager.keyFor(id, 0)],
+                    onWatchClick = { movie -> openPlayer(movie.id, movie.title, movie.posterUrl, 0) },
+                    onDownloadClick = { movie ->
+                        val firstEp = StreamingCatalog.episodesFor(movie.id, movie.title).first()
+                        downloadManager.startDownload(movie.id, movie.title, movie.posterUrl, firstEp)
+                    },
+                    onWatchPartyClick = { movie -> openWatchParty(movie.id, movie.title) }
+                )
+            }
+            composable(
+                "player/{movieId}?title={title}&poster={poster}&episode={episode}",
+                arguments = listOf(
+                    navArgument("movieId") { type = NavType.IntType },
+                    navArgument("title") { type = NavType.StringType; defaultValue = "Фильм" },
+                    navArgument("poster") { type = NavType.StringType; defaultValue = "" },
+                    navArgument("episode") { type = NavType.IntType; defaultValue = 0 }
+                )
+            ) { backStack ->
+                val args = requireNotNull(backStack.arguments)
+                val id = args.getInt("movieId")
+                val title = args.getString("title") ?: "Фильм"
+                val poster = args.getString("poster")?.ifBlank { null }
+                val ep = args.getInt("episode")
+                PlayerScreen(
+                    movieId = id,
+                    movieTitle = title,
+                    posterUrl = poster,
+                    initialEpisodeIndex = ep,
+                    onBack = { nav.popBackStack() },
+                    onOpenWatchParty = { movieId -> openWatchParty(movieId, title) }
+                )
+            }
+            composable(
+                "watchparty/{movieId}?title={title}",
+                arguments = listOf(
+                    navArgument("movieId") { type = NavType.IntType },
+                    navArgument("title") { type = NavType.StringType; defaultValue = "Совместный просмотр" }
+                )
+            ) { backStack ->
+                val args = requireNotNull(backStack.arguments)
+                val id = args.getInt("movieId")
+                val title = args.getString("title") ?: "Совместный просмотр"
+                WatchPartyScreen(
+                    movieId = id,
+                    movieTitle = title,
+                    onBack = { nav.popBackStack() }
                 )
             }
         }

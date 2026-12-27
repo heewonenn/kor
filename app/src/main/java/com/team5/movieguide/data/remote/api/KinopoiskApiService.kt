@@ -3,6 +3,7 @@ package com.team5.movieguide.data.remote.api
 import com.team5.movieguide.data.remote.dto.FilmItemDto
 import com.team5.movieguide.data.remote.dto.FilmsCollectionResponseDto
 import com.team5.movieguide.data.remote.dto.SearchResponseDto
+import com.team5.movieguide.data.remote.dto.StaffMemberDto
 import retrofit2.http.GET
 import retrofit2.http.Path
 import retrofit2.http.Query
@@ -49,4 +50,12 @@ interface KinopoiskApiService {
     suspend fun getMovieDetails(
         @Path("id") id: Int
     ): FilmItemDto
+
+    /**
+     * Получение списка актёров и съёмочной группы фильма (для X-Ray на паузе).
+     */
+    @GET("api/v1/staff")
+    suspend fun getMovieStaff(
+        @Query("filmId") filmId: Int
+    ): List<StaffMemberDto>
 }
