@@ -65,8 +65,8 @@ enum class SubscriptionTier(
 }
 
 data class AccountSettings(
-    val displayName: String = "Пользователь KÖR",
-    val email: String = "user@kor.app",
+    val displayName: String = "Гость",
+    val email: String = "",
     val videoQuality: VideoQuality = VideoQuality.AUTO,
     val defaultSubtitles: SubtitleLanguage = SubtitleLanguage.RU,
     val autoSkipIntro: Boolean = true,
@@ -75,10 +75,15 @@ data class AccountSettings(
     val activeTier: SubscriptionTier = SubscriptionTier.PLUS
 )
 
-class UserPreferencesStore(context: Context) {
+class UserPreferencesStore(
+    context: Context,
+    suffix: String = "",
+    private val name: String = "Гость",
+    private val email: String = ""
+) {
 
     private val appContext = context.applicationContext
-    private val prefs = appContext.getSharedPreferences("kor_user_prefs", Context.MODE_PRIVATE)
+    private val prefs = appContext.getSharedPreferences("kor_user_prefs$suffix", Context.MODE_PRIVATE)
 
     private val _settings = MutableStateFlow(load())
     val settings: StateFlow<AccountSettings> = _settings.asStateFlow()
@@ -95,8 +100,8 @@ class UserPreferencesStore(context: Context) {
         }.getOrDefault(SubscriptionTier.PLUS)
 
         return AccountSettings(
-            displayName = prefs.getString("display_name", "Пользователь KÖR") ?: "Пользователь KÖR",
-            email = prefs.getString("email", "user@kor.app") ?: "user@kor.app",
+            displayName = name,
+            email = email,
             videoQuality = quality,
             defaultSubtitles = subtitles,
             autoSkipIntro = prefs.getBoolean("auto_skip_intro", true),
@@ -110,8 +115,6 @@ class UserPreferencesStore(context: Context) {
         _settings.update { current ->
             val updated = transform(current)
             prefs.edit()
-                .putString("display_name", updated.displayName)
-                .putString("email", updated.email)
                 .putString("video_quality", updated.videoQuality.name)
                 .putString("default_subtitles", updated.defaultSubtitles.name)
                 .putBoolean("auto_skip_intro", updated.autoSkipIntro)

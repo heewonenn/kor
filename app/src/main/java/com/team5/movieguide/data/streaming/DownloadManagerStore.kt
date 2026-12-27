@@ -41,11 +41,11 @@ data class DownloadEntry(
  * Локальный менеджер скачивания видеофайлов во внутреннюю память приложения
  * для реального офлайн-просмотра на телефоне (переживает перезапуск и авиарежим).
  */
-class DownloadManagerStore(context: Context) {
+class DownloadManagerStore(context: Context, suffix: String = "") {
 
     private val appContext = context.applicationContext
-    private val downloadsDir = File(appContext.filesDir, "offline_videos").apply { mkdirs() }
-    private val prefs = appContext.getSharedPreferences("kor_downloads", Context.MODE_PRIVATE)
+    private val downloadsDir = File(appContext.filesDir, "offline_videos$suffix").apply { mkdirs() }
+    private val prefs = appContext.getSharedPreferences("kor_downloads$suffix", Context.MODE_PRIVATE)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     private val httpClient = OkHttpClient.Builder()
