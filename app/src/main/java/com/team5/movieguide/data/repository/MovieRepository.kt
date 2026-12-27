@@ -18,6 +18,8 @@ interface MovieRepository {
     suspend fun searchMovies(query: String): NetworkResult<List<Movie>>
     suspend fun getMovieDetails(movieId: Int): NetworkResult<Movie>
     fun observeWatchlist(): Flow<List<Movie>>
+    fun observeWatchlistOnly(): Flow<List<Movie>>
+    fun observeRatedMovies(): Flow<List<Movie>>
     fun observeMovieUserState(movieId: Int): Flow<Movie?>
     suspend fun toggleWatchlist(movie: Movie)
     suspend fun setUserRating(movie: Movie, rating: Int?)
