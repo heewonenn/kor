@@ -109,3 +109,22 @@ data class FilmItemDto(
             ?: shortDescription?.takeIf { it.isNotBlank() }
             ?: ""
 }
+
+/**
+ * Актёр / участник съёмочной группы из эндпоинта GET /api/v1/staff?filmId={id}.
+ * Используется для функции X-Ray (распознавание актёров на паузе).
+ */
+data class StaffMemberDto(
+    @SerializedName("staffId") val staffId: Int? = null,
+    @SerializedName("nameRu") val nameRu: String? = null,
+    @SerializedName("nameEn") val nameEn: String? = null,
+    @SerializedName("description") val roleDescription: String? = null,
+    @SerializedName("posterUrl") val posterUrl: String? = null,
+    @SerializedName("professionText") val professionText: String? = null,
+    @SerializedName("professionKey") val professionKey: String? = null
+) {
+    fun displayName(): String =
+        nameRu?.takeIf { it.isNotBlank() }
+            ?: nameEn?.takeIf { it.isNotBlank() }
+            ?: "Актёр"
+}
