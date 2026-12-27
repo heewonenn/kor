@@ -114,7 +114,7 @@ private fun MovieDetails(
                     ) {
                         Icon(Icons.Default.PlayArrow, null)
                         Spacer(Modifier.width(6.dp))
-                        Text(if (downloadEntry?.status == DownloadStatus.COMPLETED) "Смотреть офлайн" else "Смотреть сейчас",
+                        Text(if (downloadEntry?.status == DownloadStatus.COMPLETED) "Открыть офлайн" else "Трейлер / демо",
                             fontWeight = FontWeight.Bold)
                     }
                 }
@@ -153,7 +153,7 @@ private fun MovieDetails(
                                 when {
                                     isDownloaded -> "Скачано"
                                     isDownloading -> "Загрузка ${downloadEntry?.progress ?: 0}%"
-                                    else -> "Скачать"
+                                    else -> "Скачать демо"
                                 }
                             )
                         }
