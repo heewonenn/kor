@@ -11,8 +11,6 @@ import kotlinx.coroutines.flow.Flow
 
 /**
  * DAO для кэша ленты новинок, списка «Буду смотреть» и личных оценок.
- * TODO (Участник 3 - Room): добавить сортировки/фильтры (например, только оцененные),
- * проверить локальный поиск по кэшу в офлайн-режиме.
  */
 @Dao
 interface MovieDao {
@@ -23,8 +21,14 @@ interface MovieDao {
     @Query("SELECT * FROM cached_movies WHERE id = :id LIMIT 1")
     suspend fun getCachedMovieById(id: Int): CachedMovieEntity?
 
-    @Query("SELECT * FROM cached_movies WHERE title LIKE '%' || :query || '%'")
-    suspend fun searchCachedMovies(query: String): List<CachedMovieEntity>
+    @Query("SELECT * FROM cached_movies ORDER BY cachedAt DESC")
+    suspend fun getCachedFeed(): List<CachedMovieEntity>
+
+    // SQLite LIKE без ICU не учитывает регистр кириллицы корректно.
+    suspend fun searchCachedMovies(query: String): List<CachedMovieEntity> {
+        val term = query.trim()
+        return getCachedFeed().filter { it.title.contains(term, ignoreCase = true) }
+    }
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertCachedMovies(movies: List<CachedMovieEntity>)
