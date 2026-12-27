@@ -1,6 +1,7 @@
 package com.team5.movieguide.ui.player
 
 import android.net.Uri
+import android.view.LayoutInflater
 import androidx.annotation.OptIn
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -38,6 +39,7 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
 import coil.compose.AsyncImage
 import com.team5.movieguide.MovieGuideApp
+import com.team5.movieguide.R
 import com.team5.movieguide.data.streaming.*
 import kotlinx.coroutines.delay
 
@@ -203,9 +205,14 @@ fun PlayerScreen(
         ) {
             AndroidView(
                 factory = { ctx ->
-                    PlayerView(ctx).apply {
+                    (LayoutInflater.from(ctx).inflate(R.layout.view_exo_player, null) as PlayerView).apply {
                         player = exoPlayer
                         useController = false
+                    }
+                },
+                update = { view ->
+                    if (view.player !== exoPlayer) {
+                        view.player = exoPlayer
                     }
                 },
                 modifier = Modifier

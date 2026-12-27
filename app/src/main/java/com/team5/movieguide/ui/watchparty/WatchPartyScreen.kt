@@ -1,6 +1,7 @@
 package com.team5.movieguide.ui.watchparty
 
 import android.net.Uri
+import android.view.LayoutInflater
 import androidx.annotation.OptIn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -32,6 +33,7 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
 import com.team5.movieguide.MovieGuideApp
+import com.team5.movieguide.R
 import com.team5.movieguide.data.streaming.StreamingCatalog
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -241,9 +243,14 @@ fun WatchPartyScreen(
             ) {
                 AndroidView(
                     factory = { ctx ->
-                        PlayerView(ctx).apply {
+                        (LayoutInflater.from(ctx).inflate(R.layout.view_exo_player, null) as PlayerView).apply {
                             player = exoPlayer
                             useController = true
+                        }
+                    },
+                    update = { view ->
+                        if (view.player !== exoPlayer) {
+                            view.player = exoPlayer
                         }
                     },
                     modifier = Modifier.fillMaxSize()
