@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
@@ -66,9 +67,12 @@ fun PlayerScreen(
 
     var subtitleLanguage by remember(settings.defaultSubtitles) { mutableStateOf(settings.defaultSubtitles) }
     var actors by remember(movieId) { mutableStateOf<List<ActorInfo>>(emptyList()) }
-    var isPlaying by remember { mutableStateOf(true) }
+    var isPlaying by remember { mutableStateOf(false) }
+    var isBuffering by remember { mutableStateOf(true) }
+    var isPausedByUser by remember { mutableStateOf(false) }
+    var playerError by remember { mutableStateOf<String?>(null) }
     var positionMs by remember { mutableLongStateOf(0L) }
-    var durationMs by remember { mutableLongStateOf(15_000L) }
+    var durationMs by remember { mutableLongStateOf(52_000L) }
     var showXRayManually by remember { mutableStateOf(false) }
     var autoSkippedIntroForEpisode by remember(currentEpisodeIndex) { mutableStateOf(false) }
 
@@ -83,6 +87,9 @@ fun PlayerScreen(
     }
 
     LaunchedEffect(currentEpisodeIndex, localUri) {
+        playerError = null
+        isBuffering = true
+        isPausedByUser = false
         val uri = localUri ?: Uri.parse(currentEpisode.streamUrl)
         exoPlayer.setMediaItem(MediaItem.fromUri(uri))
         exoPlayer.prepare()
@@ -93,15 +100,30 @@ fun PlayerScreen(
         val listener = object : Player.Listener {
             override fun onIsPlayingChanged(playing: Boolean) {
                 isPlaying = playing
-                if (playing) showXRayManually = false
+                if (playing) {
+                    isBuffering = false
+                    isPausedByUser = false
+                    showXRayManually = false
+                    playerError = null
+                }
             }
 
             override fun onPlaybackStateChanged(playbackState: Int) {
+                isBuffering = playbackState == Player.STATE_BUFFERING
+                if (playbackState == Player.STATE_READY && !exoPlayer.playWhenReady) {
+                    isPausedByUser = true
+                }
                 if (playbackState == Player.STATE_ENDED && settings.autoPlayNextEpisode) {
                     if (currentEpisodeIndex < episodes.lastIndex) {
                         currentEpisodeIndex += 1
                     }
                 }
+            }
+
+            override fun onPlayerError(error: PlaybackException) {
+                isBuffering = false
+                isPlaying = false
+                playerError = "Не удалось загрузить видео (${error.errorCodeName}). Проверьте интернет или скачайте серию."
             }
         }
         exoPlayer.addListener(listener)
@@ -133,7 +155,7 @@ fun PlayerScreen(
     val currentSong = StreamingCatalog.soundtrackAt(positionMs)
     val isInIntro = positionMs in currentEpisode.introStartMs..currentEpisode.introEndMs
     val isInCredits = positionMs >= currentEpisode.creditsStartMs && durationMs > currentEpisode.creditsStartMs
-    val showXRay = !isPlaying || showXRayManually
+    val showXRay = (isPausedByUser || showXRayManually) && !isBuffering && playerError == null
     val downloadEntry = downloads[app.container.downloadManager.keyFor(movieId, currentEpisodeIndex)]
 
     Column(
@@ -189,9 +211,50 @@ fun PlayerScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .clickable {
-                        if (exoPlayer.isPlaying) exoPlayer.pause() else exoPlayer.play()
+                        if (exoPlayer.isPlaying) {
+                            exoPlayer.pause()
+                            isPausedByUser = true
+                        } else {
+                            isPausedByUser = false
+                            exoPlayer.play()
+                        }
                     }
             )
+
+            if (isBuffering && playerError == null) {
+                CircularProgressIndicator(
+                    color = Color.White,
+                    modifier = Modifier.align(Alignment.Center)
+                )
+            }
+
+            playerError?.let { errMsg ->
+                Column(
+                    modifier = Modifier
+                        .align(Alignment.Center)
+                        .padding(16.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        text = errMsg,
+                        color = Color.White,
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    Button(
+                        onClick = {
+                            playerError = null
+                            isBuffering = true
+                            val uri = localUri ?: Uri.parse(currentEpisode.streamUrl)
+                            exoPlayer.setMediaItem(MediaItem.fromUri(uri))
+                            exoPlayer.prepare()
+                            exoPlayer.playWhenReady = true
+                        }
+                    ) {
+                        Text("Повторить")
+                    }
+                }
+            }
 
             // Бейдж офлайн / качества сверху слева
             Row(
@@ -446,7 +509,15 @@ fun PlayerScreen(
                     Icon(Icons.Default.Replay10, contentDescription = "-10 сек")
                 }
                 FilledIconButton(
-                    onClick = { if (exoPlayer.isPlaying) exoPlayer.pause() else exoPlayer.play() },
+                    onClick = {
+                        if (exoPlayer.isPlaying) {
+                            exoPlayer.pause()
+                            isPausedByUser = true
+                        } else {
+                            isPausedByUser = false
+                            exoPlayer.play()
+                        }
+                    },
                     modifier = Modifier.size(52.dp)
                 ) {
                     Icon(
