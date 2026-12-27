@@ -65,8 +65,8 @@ enum class SubscriptionTier(
 }
 
 data class AccountSettings(
-    val displayName: String = "Gulnaz",
-    val email: String = "meiramgazinovagulnaz@gmail.com",
+    val displayName: String = "Пользователь KÖR",
+    val email: String = "user@kor.app",
     val videoQuality: VideoQuality = VideoQuality.AUTO,
     val defaultSubtitles: SubtitleLanguage = SubtitleLanguage.RU,
     val autoSkipIntro: Boolean = true,
@@ -95,8 +95,8 @@ class UserPreferencesStore(context: Context) {
         }.getOrDefault(SubscriptionTier.PLUS)
 
         return AccountSettings(
-            displayName = prefs.getString("display_name", "Gulnaz") ?: "Gulnaz",
-            email = prefs.getString("email", "meiramgazinovagulnaz@gmail.com") ?: "meiramgazinovagulnaz@gmail.com",
+            displayName = prefs.getString("display_name", "Пользователь KÖR") ?: "Пользователь KÖR",
+            email = prefs.getString("email", "user@kor.app") ?: "user@kor.app",
             videoQuality = quality,
             defaultSubtitles = subtitles,
             autoSkipIntro = prefs.getBoolean("auto_skip_intro", true),
