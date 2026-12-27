@@ -3,12 +3,16 @@ package com.team5.movieguide.ui.account
 import android.util.Patterns
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -23,7 +27,17 @@ import com.team5.movieguide.passwordStrength
 internal fun AccountAccess(app: MovieGuideApp) {
     val session = app.session
     if (session == null) {
-        Text("Гостевой режим. В этой сборке вход через Firebase не настроен.")
+        Surface(shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.surfaceContainerLow) {
+            Row(Modifier.fillMaxWidth().padding(16.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Default.Person, null, Modifier.size(28.dp), tint = MaterialTheme.colorScheme.primary)
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("Гостевой режим", fontWeight = FontWeight.SemiBold)
+                    Text("В этой сборке вход через Firebase не настроен. Ваш список и оценки сохраняются на устройстве.",
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
         return
     }
     if (app.container.suffix.isNotEmpty()) {
@@ -53,10 +67,11 @@ internal fun AccountAccess(app: MovieGuideApp) {
         Form.VERIFY -> true
     }
 
-    Card(Modifier.fillMaxWidth()) {
+    Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(when (form) {
-                Form.LOGIN -> "Вход в KÖR"
+                Form.LOGIN -> "Вход в KOR"
                 Form.REGISTER -> "Создание аккаунта"
                 Form.RESET -> "Восстановление пароля"
                 Form.VERIFY -> "Подтвердите почту"

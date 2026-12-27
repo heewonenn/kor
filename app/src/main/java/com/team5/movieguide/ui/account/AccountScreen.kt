@@ -56,9 +56,9 @@ fun AccountScreen(
         }
 
         item {
-            AccountAccess(app)
             ProfileCard(settings.displayName, settings.email.ifEmpty { "Локальный профиль" }, settings.activeTier.title, onOpenSubscriptions)
         }
+        item { AccountAccess(app) }
         item { PartyShortcut(onOpenWatchParty) }
 
         // Скачанные видео на телефоне (Офлайн)
@@ -77,7 +77,7 @@ fun AccountScreen(
                     color = MaterialTheme.colorScheme.surfaceContainerLow
                 ) {
                     Text(
-                        text = "Пока нет скачанных фильмов. Откройте любой фильм и нажмите «Скачать», чтобы смотреть без интернета.",
+                        text = "Пока нет скачанных видео. Откройте карточку фильма и нажмите «Скачать демо», чтобы проверить офлайн-плеер.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.fillMaxWidth().padding(14.dp)

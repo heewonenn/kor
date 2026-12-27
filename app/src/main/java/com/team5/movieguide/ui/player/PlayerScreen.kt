@@ -27,6 +27,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -77,8 +78,9 @@ fun PlayerScreen(
     var subtitleLanguage by remember(settings.defaultSubtitles) { mutableStateOf(settings.defaultSubtitles) }
     var actors by remember(movieId) { mutableStateOf<List<ActorInfo>>(emptyList()) }
     var trailers by remember(movieId) { mutableStateOf<List<TrailerItem>>(emptyList()) }
-    var selectedTrailerIndex by remember(movieId) { mutableIntStateOf(0) }
-    var useTrailerMode by remember(movieId, localUri) { mutableStateOf(false) }
+    var selectedTrailerIndex by rememberSaveable(movieId) { mutableIntStateOf(0) }
+    var userSelectedMode by rememberSaveable(movieId) { mutableStateOf(false) }
+    var useTrailerMode by rememberSaveable(movieId) { mutableStateOf(false) }
     var isPlaying by remember { mutableStateOf(false) }
     var isPausedByUser by remember { mutableStateOf(false) }
     var positionMs by remember { mutableLongStateOf(0L) }
@@ -90,12 +92,16 @@ fun PlayerScreen(
         actors = app.container.fetchActorsForXRay(movieId)
         val loadedTrailers = app.container.fetchTrailers(movieId)
         trailers = loadedTrailers
-        if (loadedTrailers.isNotEmpty() && localUri == null) {
+        selectedTrailerIndex = selectedTrailerIndex.coerceIn(0, loadedTrailers.lastIndex.coerceAtLeast(0))
+        if (loadedTrailers.isEmpty()) {
+            useTrailerMode = false
+        } else if (!userSelectedMode && localUri == null) {
             useTrailerMode = true
         }
     }
 
     val activeTrailer = trailers.getOrNull(selectedTrailerIndex)
+    val trailerVisible = useTrailerMode && activeTrailer != null
 
     val exoPlayer = remember(context) {
         ExoPlayer.Builder(context).build().apply {
@@ -170,7 +176,7 @@ fun PlayerScreen(
     val currentSong = StreamingCatalog.soundtrackAt(positionMs)
     val isInIntro = positionMs in currentEpisode.introStartMs..currentEpisode.introEndMs
     val isInCredits = positionMs >= currentEpisode.creditsStartMs && durationMs > currentEpisode.creditsStartMs
-    val showXRay = isPausedByUser || showXRayManually
+    val showXRay = !trailerVisible && (isPausedByUser || showXRayManually)
     val downloadEntry = downloads[app.container.downloadManager.keyFor(movieId, currentEpisodeIndex)]
 
     Column(
@@ -197,7 +203,11 @@ fun PlayerScreen(
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
-                    text = if (localUri != null) "${currentEpisode.title} · Офлайн-файл" else "${currentEpisode.title} · ${settings.videoQuality.label}",
+                    text = when {
+                        trailerVisible -> "Официальный трейлер"
+                        localUri != null -> "Офлайн-файл"
+                        else -> "Демонстрационное видео · ${settings.videoQuality.label}"
+                    },
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
@@ -247,6 +257,7 @@ fun PlayerScreen(
                     )
                 }
 
+                if (!trailerVisible) {
                 Row(
                     modifier = Modifier
                         .align(Alignment.TopStart)
@@ -320,9 +331,18 @@ fun PlayerScreen(
                         exoPlayer.play()
                     }
                 }
+                }
             }
         }, panel = {
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+                if (trailerVisible) {
+                    TrailerOptions(trailers, selectedTrailerIndex, { selectedTrailerIndex = it }) {
+                        userSelectedMode = true
+                        useTrailerMode = false
+                        isPausedByUser = false
+                        showXRayManually = false
+                    }
+                } else {
 
                 Column(
                     modifier = Modifier
@@ -396,10 +416,11 @@ fun PlayerScreen(
                                     shape = RoundedCornerShape(50),
                                     selected = useTrailerMode,
                                     onClick = {
+                                        userSelectedMode = true
                                         useTrailerMode = !useTrailerMode
                                         if (useTrailerMode) showXRayManually = false
                                     },
-                                    label = { Text(if (useTrailerMode) "Трейлер фильма ✓" else "Включить трейлер") },
+                                    label = { Text("Официальные трейлеры") },
                                     leadingIcon = { Icon(Icons.Default.Movie, null, modifier = Modifier.size(18.dp)) }
                                 )
                             }
@@ -486,7 +507,7 @@ fun PlayerScreen(
                 }
 
                 Text(
-                    text = "Серии и сезоны",
+                    text = "Демонстрационные видео",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
@@ -553,8 +574,48 @@ fun PlayerScreen(
                         }
                     }
                 }
+                }
             }
         })
+    }
+}
+
+@Composable
+private fun TrailerOptions(
+    trailers: List<TrailerItem>,
+    selectedIndex: Int,
+    onSelect: (Int) -> Unit,
+    onDemo: () -> Unit
+) {
+    val colors = MaterialTheme.colorScheme
+    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text("Трейлеры", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        Text("Управление воспроизведением доступно внутри видеоплеера.",
+            style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+        OutlinedButton(onClick = onDemo, modifier = Modifier.fillMaxWidth()) {
+            Icon(Icons.Default.PlayArrow, null, Modifier.size(20.dp))
+            Spacer(Modifier.width(8.dp))
+            Text("Открыть демо-плеер")
+        }
+        trailers.forEachIndexed { index, trailer ->
+            val selected = index == selectedIndex
+            Surface(onClick = { onSelect(index) },
+                color = if (selected) colors.primaryContainer else colors.surfaceContainer,
+                contentColor = if (selected) colors.onPrimaryContainer else colors.onSurface,
+                shape = RoundedCornerShape(16.dp)) {
+                Row(Modifier.fillMaxWidth().padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Icon(if (selected) Icons.Default.PlayArrow else Icons.Default.Movie, null, Modifier.size(28.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(trailer.name.ifBlank { "Трейлер ${index + 1}" },
+                            fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Text(trailer.site, style = MaterialTheme.typography.labelMedium)
+                    }
+                    if (selected) Icon(Icons.Default.Check, "Выбран")
+                }
+            }
+        }
     }
 }
 
