@@ -20,6 +20,9 @@ interface MovieDao {
     @Query("SELECT * FROM cached_movies ORDER BY cachedAt DESC")
     fun observeCachedFeed(): Flow<List<CachedMovieEntity>>
 
+    @Query("SELECT * FROM cached_movies WHERE id = :id LIMIT 1")
+    suspend fun getCachedMovieById(id: Int): CachedMovieEntity?
+
     @Query("SELECT * FROM cached_movies WHERE title LIKE '%' || :query || '%'")
     suspend fun searchCachedMovies(query: String): List<CachedMovieEntity>
 
