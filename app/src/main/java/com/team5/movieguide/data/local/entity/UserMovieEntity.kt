@@ -19,4 +19,10 @@ data class UserMovieEntity(
     val isInWatchlist: Boolean,
     val userRating: Int?,
     val updatedAt: Long = System.currentTimeMillis()
-)
+) {
+    init {
+        require(userRating == null || userRating in 1..10) {
+            "Личная оценка должна быть от 1 до 10 или отсутствовать"
+        }
+    }
+}
