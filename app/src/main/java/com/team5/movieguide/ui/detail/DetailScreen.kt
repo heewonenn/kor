@@ -101,74 +101,83 @@ private fun MovieDetails(
             }
         }
 
-        // Главная кнопка просмотра + Скачать + Совместный просмотр
-        if (onWatchClick != null) {
-            Button(
-                onClick = { onWatchClick(movie) },
-                modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
-                shape = RoundedCornerShape(14.dp)
-            ) {
-                Icon(Icons.Default.PlayArrow, null)
-                Spacer(Modifier.width(8.dp))
-                Text(
-                    if (downloadEntry?.status == DownloadStatus.COMPLETED) "Смотреть (Офлайн)" else "Смотреть сейчас",
-                    fontWeight = FontWeight.Bold
+        val colors = MaterialTheme.colorScheme
+        val saved = movie.isInWatchlist
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (onWatchClick != null) {
+                    Button(
+                        onClick = { onWatchClick(movie) },
+                        modifier = Modifier.weight(1f).heightIn(min = 52.dp),
+                        shape = RoundedCornerShape(16.dp),
+                        contentPadding = PaddingValues(10.dp)
+                    ) {
+                        Icon(Icons.Default.PlayArrow, null)
+                        Spacer(Modifier.width(6.dp))
+                        Text(if (downloadEntry?.status == DownloadStatus.COMPLETED) "Смотреть офлайн" else "Смотреть сейчас",
+                            fontWeight = FontWeight.Bold)
+                    }
+                }
+                FilledTonalButton(
+                    onClick = onToggleWatchlist,
+                    modifier = if (onWatchClick == null) Modifier.fillMaxWidth() else Modifier.size(52.dp),
+                    shape = RoundedCornerShape(16.dp),
+                    contentPadding = PaddingValues(0.dp)
+                ) {
+                    val label = if (saved) "Убрать из списка «Буду смотреть»" else "Буду смотреть"
+                    Icon(if (saved) Icons.Default.Check else Icons.Default.Add, if (onWatchClick != null) label else null)
+                    if (onWatchClick == null) Text(label)
+                }
+            }
+            if (onDownloadClick != null || onWatchPartyClick != null) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    if (onDownloadClick != null) {
+                        val isDownloading = downloadEntry?.status == DownloadStatus.DOWNLOADING
+                        val isDownloaded = downloadEntry?.status == DownloadStatus.COMPLETED
+                        FilledTonalButton(
+                            onClick = { onDownloadClick(movie) },
+                            modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                            contentPadding = PaddingValues(8.dp),
+                            shape = RoundedCornerShape(14.dp)
+                        ) {
+                            Icon(
+                                if (isDownloaded) Icons.Default.DownloadDone else Icons.Default.Download,
+                                null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                when {
+                                    isDownloaded -> "Скачано"
+                                    isDownloading -> "Загрузка ${downloadEntry?.progress ?: 0}%"
+                                    else -> "Скачать"
+                                }
+                            )
+                        }
+                    }
+                    if (onWatchPartyClick != null) {
+                        FilledTonalButton(
+                            onClick = { onWatchPartyClick(movie) },
+                            modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                            contentPadding = PaddingValues(8.dp),
+                            shape = RoundedCornerShape(14.dp)
+                        ) {
+                            Icon(Icons.Default.Groups, null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Вместе")
+                        }
+                    }
+                }
+            }
+            if (downloadEntry?.status == DownloadStatus.DOWNLOADING) {
+                LinearProgressIndicator(
+                    progress = { downloadEntry.progress.coerceIn(0, 100) / 100f },
+                    modifier = Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(50))
                 )
             }
-        }
-
-        if (onDownloadClick != null || onWatchPartyClick != null) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                if (onDownloadClick != null) {
-                    val isDownloading = downloadEntry?.status == DownloadStatus.DOWNLOADING
-                    val isDownloaded = downloadEntry?.status == DownloadStatus.COMPLETED
-                    FilledTonalButton(
-                        onClick = { onDownloadClick(movie) },
-                        modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-                        shape = RoundedCornerShape(14.dp)
-                    ) {
-                        Icon(
-                            if (isDownloaded) Icons.Default.DownloadDone else Icons.Default.Download,
-                            null,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(Modifier.width(6.dp))
-                        Text(
-                            when {
-                                isDownloaded -> "Скачано"
-                                isDownloading -> "${downloadEntry?.progress ?: 0}%"
-                                else -> "Скачать"
-                            }
-                        )
-                    }
-                }
-                if (onWatchPartyClick != null) {
-                    FilledTonalButton(
-                        onClick = { onWatchPartyClick(movie) },
-                        modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-                        shape = RoundedCornerShape(14.dp)
-                    ) {
-                        Icon(Icons.Default.Groups, null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text("Вместе")
-                    }
-                }
-            }
-        }
-
-        val saved = movie.isInWatchlist
-        val colors = MaterialTheme.colorScheme
-        OutlinedButton(
-            onClick = onToggleWatchlist,
-            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-            shape = RoundedCornerShape(14.dp)
-        ) {
-            Icon(if (saved) Icons.Default.Check else Icons.Default.Add, null)
-            Spacer(Modifier.width(8.dp))
-            Text(if (saved) "В списке «Буду смотреть»" else "Буду смотреть")
         }
         RatingPanel(movie.userRating, onRate)
         Text("Описание", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
