@@ -1,5 +1,9 @@
 package com.team5.movieguide.ui.player
 
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.sp
 import android.net.Uri
 import androidx.annotation.OptIn
 import androidx.compose.animation.AnimatedVisibility
@@ -8,7 +12,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -141,7 +144,7 @@ fun PlayerScreen(
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
     ) {
-        // Верхняя панель плеера
+
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -172,235 +175,300 @@ fun PlayerScreen(
             }
         }
 
-        // Видеоплеер + Субтитры + Пропуск титров + X-Ray на паузе
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .aspectRatio(16f / 9f)
-                .background(Color.Black)
-        ) {
-            AndroidView(
-                factory = { ctx ->
-                    PlayerView(ctx).apply {
-                        player = exoPlayer
-                        useController = false
-                    }
-                },
-                modifier = Modifier
-                    .fillMaxSize()
-                    .clickable {
-                        if (exoPlayer.isPlaying) exoPlayer.pause() else exoPlayer.play()
-                    }
-            )
+        StreamingPanes(video = {
+            Box(Modifier.fillMaxSize().background(Color.Black)) {
+                AndroidView(
+                    factory = { ctx ->
+                        PlayerView(ctx).apply {
+                            player = exoPlayer
+                            useController = false
+                        }
+                    },
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .clickable {
+                            if (exoPlayer.isPlaying) exoPlayer.pause() else exoPlayer.play()
+                        }
+                )
 
-            // Бейдж офлайн / качества сверху слева
-            Row(
-                modifier = Modifier
-                    .align(Alignment.TopStart)
-                    .padding(10.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                if (localUri != null) {
-                    Surface(color = Color(0xCC1B5E20), shape = RoundedCornerShape(8.dp)) {
+                Row(
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .padding(10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    if (localUri != null) {
+                        Surface(color = Color(0xCC1B5E20), shape = RoundedCornerShape(8.dp)) {
+                            Text(
+                                "ОФЛАЙН",
+                                color = Color.White,
+                                style = MaterialTheme.typography.labelSmall,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                            )
+                        }
+                    }
+                    Surface(color = Color(0xAA000000), shape = RoundedCornerShape(8.dp)) {
                         Text(
-                            "ОФЛАЙН",
+                            settings.videoQuality.label,
                             color = Color.White,
                             style = MaterialTheme.typography.labelSmall,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                         )
                     }
                 }
-                Surface(color = Color(0xAA000000), shape = RoundedCornerShape(8.dp)) {
-                    Text(
-                        settings.videoQuality.label,
-                        color = Color.White,
-                        style = MaterialTheme.typography.labelSmall,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                    )
-                }
-            }
 
-            // Кнопка пропуска заставки / титров
-            androidx.compose.animation.AnimatedVisibility(
-                visible = isInIntro || isInCredits,
-                enter = fadeIn(),
-                exit = fadeOut(),
-                modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .padding(end = 12.dp, bottom = 52.dp)
-            ) {
-                Button(
-                    onClick = {
-                        if (isInCredits && currentEpisodeIndex < episodes.lastIndex) {
-                            currentEpisodeIndex += 1
-                        } else {
-                            exoPlayer.seekTo(currentEpisode.introEndMs)
-                        }
-                    },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = Color(0xE6FFFFFF),
-                        contentColor = Color.Black
-                    ),
-                    shape = RoundedCornerShape(10.dp)
+                Column(
+                    Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(10.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    Icon(Icons.Default.SkipNext, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(4.dp))
-                    Text(if (isInCredits) "Пропустить титры" else "Пропустить заставку", fontWeight = FontWeight.SemiBold)
-                }
-            }
-
-            // Субтитры поверх видео
-            if (!currentSubtitle.isNullOrBlank() && !showXRay) {
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .padding(horizontal = 16.dp, vertical = 14.dp)
-                        .background(Color(0xB8000000), RoundedCornerShape(8.dp))
-                        .padding(horizontal = 12.dp, vertical = 6.dp)
-                ) {
-                    Text(
-                        text = currentSubtitle,
-                        color = Color.White,
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.Medium
-                    )
-                }
-            }
-
-            // X-Ray на паузе: распознавание актёров + песни в кадре
-            androidx.compose.animation.AnimatedVisibility(
-                visible = showXRay,
-                enter = fadeIn(),
-                exit = fadeOut(),
-                modifier = Modifier.fillMaxSize()
-            ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(
-                            Brush.verticalGradient(
-                                listOf(Color(0xDD100E10), Color(0xEE100E10))
-                            )
-                        )
-                        .padding(12.dp)
-                ) {
-                    Column(
-                        modifier = Modifier.fillMaxSize(),
-                        verticalArrangement = Arrangement.SpaceBetween
+                    androidx.compose.animation.AnimatedVisibility(
+                        visible = (isInIntro || isInCredits) && !showXRay,
+                        enter = fadeIn(), exit = fadeOut(), modifier = Modifier.align(Alignment.End)
                     ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
+                        Button(
+                            onClick = {
+                                if (isInCredits && currentEpisodeIndex < episodes.lastIndex) {
+                                    currentEpisodeIndex += 1
+                                } else {
+                                    exoPlayer.seekTo(currentEpisode.introEndMs)
+                                }
+                            },
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = Color(0xE6FFFFFF),
+                                contentColor = Color.Black
+                            ),
+                            shape = RoundedCornerShape(10.dp)
                         ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(Icons.Default.AutoAwesome, null, tint = Color(0xFFFFC861), modifier = Modifier.size(18.dp))
-                                Spacer(Modifier.width(6.dp))
-                                Text(
-                                    "X-Ray · Пауза",
-                                    color = Color.White,
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.Bold
-                                )
-                            }
-                            FilledTonalButton(
-                                onClick = {
-                                    showXRayManually = false
-                                    exoPlayer.play()
-                                },
-                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)
-                            ) {
-                                Icon(Icons.Default.PlayArrow, null, modifier = Modifier.size(18.dp))
-                                Spacer(Modifier.width(4.dp))
-                                Text("Продолжить")
-                            }
+                            Icon(Icons.Default.SkipNext, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text(if (isInCredits) "Пропустить титры" else "Пропустить заставку", fontWeight = FontWeight.SemiBold)
                         }
+                    }
+                    if (!currentSubtitle.isNullOrBlank() && !showXRay) {
+                        Text(currentSubtitle, Modifier.background(Color(0xD9100E10), RoundedCornerShape(10.dp))
+                            .padding(horizontal = 12.dp, vertical = 5.dp),
+                            color = Color(0xFFFFF9F8), fontWeight = FontWeight.SemiBold,
+                            fontSize = 16.sp, lineHeight = 21.sp, textAlign = TextAlign.Center)
+                    }
+                }
 
-                        // Распознанная песня
+                androidx.compose.animation.AnimatedVisibility(
+                    visible = showXRay,
+                    enter = fadeIn(),
+                    exit = fadeOut(),
+                    modifier = Modifier.fillMaxSize()
+                ) {
+                    XRayPanel(currentSong.title, "${currentSong.artist} · ${currentSong.album}", actors) {
+                        showXRayManually = false
+                        exoPlayer.play()
+                    }
+                }
+            }
+        }, panel = {
+            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 8.dp)
+                        .background(MaterialTheme.colorScheme.surfaceContainerLow, RoundedCornerShape(20.dp))
+                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Slider(
+                        value = positionMs.toFloat().coerceIn(0f, durationMs.coerceAtLeast(1L).toFloat()),
+                        onValueChange = { exoPlayer.seekTo(it.toLong()) },
+                        valueRange = 0f..durationMs.coerceAtLeast(1L).toFloat()
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(formatTime(positionMs), style = MaterialTheme.typography.labelSmall)
+                        Text(formatTime(durationMs), style = MaterialTheme.typography.labelSmall)
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceEvenly,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        IconButton(
+                            onClick = { if (currentEpisodeIndex > 0) currentEpisodeIndex -= 1 },
+                            enabled = currentEpisodeIndex > 0
+                        ) {
+                            Icon(Icons.Default.SkipPrevious, contentDescription = "Предыдущая серия")
+                        }
+                        IconButton(onClick = { exoPlayer.seekTo((positionMs - 10_000L).coerceAtLeast(0L)) }) {
+                            Icon(Icons.Default.Replay10, contentDescription = "-10 сек")
+                        }
+                        FilledIconButton(
+                            onClick = { if (exoPlayer.isPlaying) exoPlayer.pause() else exoPlayer.play() },
+                        modifier = Modifier.size(50.dp),
+                        colors = IconButtonDefaults.filledIconButtonColors(containerColor = MaterialTheme.colorScheme.primaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onPrimaryContainer)
+                        ) {
+                            Icon(
+                                if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                                contentDescription = if (isPlaying) "Пауза" else "Смотреть"
+                            )
+                        }
+                        IconButton(onClick = { exoPlayer.seekTo((positionMs + 10_000L).coerceAtMost(durationMs)) }) {
+                            Icon(Icons.Default.Forward10, contentDescription = "+10 сек")
+                        }
+                        IconButton(
+                            onClick = { if (currentEpisodeIndex < episodes.lastIndex) currentEpisodeIndex += 1 },
+                            enabled = currentEpisodeIndex < episodes.lastIndex
+                        ) {
+                            Icon(Icons.Default.SkipNext, contentDescription = "Следующая серия")
+                        }
+                    }
+
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        item {
+                            FilterChip(
+                                shape = RoundedCornerShape(50),
+                                selected = subtitleLanguage != SubtitleLanguage.OFF,
+                                onClick = {
+                                    subtitleLanguage = when (subtitleLanguage) {
+                                        SubtitleLanguage.OFF -> SubtitleLanguage.RU
+                                        SubtitleLanguage.RU -> SubtitleLanguage.EN
+                                        SubtitleLanguage.EN -> SubtitleLanguage.OFF
+                                    }
+                                },
+                                label = { Text("Субтитры: ${subtitleLanguage.label}") },
+                                leadingIcon = { Icon(Icons.Default.Subtitles, null, modifier = Modifier.size(18.dp)) }
+                            )
+                        }
+                        item {
+                            AssistChip(
+                                shape = RoundedCornerShape(50),
+                                onClick = {
+                                    if (currentEpisodeIndex < episodes.lastIndex) {
+                                        currentEpisodeIndex += 1
+                                    } else {
+                                        exoPlayer.seekTo(currentEpisode.introEndMs)
+                                    }
+                                },
+                                label = { Text("Пропустить титры") },
+                                leadingIcon = { Icon(Icons.Default.FastForward, null, modifier = Modifier.size(18.dp)) }
+                            )
+                        }
+                        item {
+                            FilterChip(
+                                shape = RoundedCornerShape(50),
+                                selected = showXRay,
+                                onClick = {
+                                    if (exoPlayer.isPlaying) {
+                                        exoPlayer.pause()
+                                        showXRayManually = true
+                                    } else {
+                                        showXRayManually = !showXRayManually
+                                    }
+                                },
+                                label = { Text("X-Ray: актёры и музыка") },
+                                leadingIcon = { Icon(Icons.Default.AutoAwesome, null, modifier = Modifier.size(18.dp)) }
+                            )
+                        }
+                        item {
+                            val isDownloading = downloadEntry?.status == DownloadStatus.DOWNLOADING
+                            val isDownloaded = downloadEntry?.status == DownloadStatus.COMPLETED
+                            AssistChip(
+                                shape = RoundedCornerShape(50),
+                                onClick = {
+                                    if (!isDownloaded && !isDownloading) {
+                                        app.container.downloadManager.startDownload(
+                                            movieId = movieId,
+                                            movieTitle = movieTitle,
+                                            posterUrl = posterUrl,
+                                            episode = currentEpisode
+                                        )
+                                    }
+                                },
+                                label = {
+                                    Text(
+                                        when {
+                                            isDownloaded -> "Скачано ✓"
+                                            isDownloading -> "Загрузка ${downloadEntry?.progress ?: 0}%"
+                                            else -> "Скачать серию"
+                                        }
+                                    )
+                                },
+                                leadingIcon = {
+                                    Icon(
+                                        if (isDownloaded) Icons.Default.DownloadDone else Icons.Default.Download,
+                                        null,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                            )
+                        }
+                    }
+                }
+
+                Text(
+                    text = "Серии и сезоны",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+                )
+                Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    episodes.forEach { ep ->
+                        val isCurrent = ep.index == currentEpisodeIndex
+                        val epDownload = downloads[app.container.downloadManager.keyFor(movieId, ep.index)]
                         Surface(
-                            color = Color(0x33FFFFFF),
-                            shape = RoundedCornerShape(12.dp),
-                            modifier = Modifier.fillMaxWidth()
+                            onClick = { currentEpisodeIndex = ep.index },
+                            shape = RoundedCornerShape(14.dp),
+                            color = if (isCurrent) {
+                                MaterialTheme.colorScheme.primaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.surfaceContainer
+                            }
                         ) {
                             Row(
-                                modifier = Modifier.padding(10.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(12.dp),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                horizontalArrangement = Arrangement.SpaceBetween
                             ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(36.dp)
-                                        .clip(CircleShape)
-                                        .background(MaterialTheme.colorScheme.primary),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(Icons.Default.MusicNote, null, tint = MaterialTheme.colorScheme.onPrimary)
-                                }
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        "Сейчас играет: ${currentSong.title}",
-                                        color = Color.White,
-                                        style = MaterialTheme.typography.labelLarge,
-                                        fontWeight = FontWeight.Bold,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                    Text(
-                                        "${currentSong.artist} · ${currentSong.album}",
-                                        color = Color(0xFFD7C5CA),
-                                        style = MaterialTheme.typography.labelSmall,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
+                            if (isCurrent) {
+                                Icon(Icons.Default.PlayArrow, "Выбранная серия", tint = MaterialTheme.colorScheme.onPrimaryContainer)
+                                Spacer(Modifier.width(8.dp))
                             }
-                        }
-
-                        // Актёры в кадре (Kinopoisk /api/v1/staff)
-                        LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            items(actors.take(6), key = { it.id }) { actor ->
-                                Surface(
-                                    color = Color(0x28FFFFFF),
-                                    shape = RoundedCornerShape(12.dp)
-                                ) {
-                                    Row(
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = ep.title,
+                                        style = MaterialTheme.typography.bodyLarge,
+                                        fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Medium
+                                    )
+                                    Text(
+                                        text = "Сезон ${ep.season} · ${ep.durationLabel}",
+                                        style = MaterialTheme.typography.labelMedium,
+                                    color = if (isCurrent) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                if (epDownload?.status == DownloadStatus.COMPLETED) {
+                                    Icon(
+                                        Icons.Default.DownloadDone,
+                                        contentDescription = "Скачано",
+                                        tint = MaterialTheme.colorScheme.primary
+                                    )
+                                } else if (epDownload?.status == DownloadStatus.DOWNLOADING) {
+                                    Text("${epDownload.progress}%", style = MaterialTheme.typography.labelMedium)
+                                } else {
+                                    IconButton(
+                                        onClick = {
+                                            app.container.downloadManager.startDownload(
+                                                movieId = movieId,
+                                                movieTitle = movieTitle,
+                                                posterUrl = posterUrl,
+                                                episode = ep
+                                            )
+                                        }
                                     ) {
-                                        if (!actor.photoUrl.isNullOrBlank()) {
-                                            AsyncImage(
-                                                model = actor.photoUrl,
-                                                contentDescription = actor.name,
-                                                contentScale = ContentScale.Crop,
-                                                modifier = Modifier.size(34.dp).clip(CircleShape)
-                                            )
-                                        } else {
-                                            Box(
-                                                modifier = Modifier
-                                                    .size(34.dp)
-                                                    .clip(CircleShape)
-                                                    .background(Color(0x55FFFFFF)),
-                                                contentAlignment = Alignment.Center
-                                            ) {
-                                                Icon(Icons.Default.Person, null, tint = Color.White, modifier = Modifier.size(20.dp))
-                                            }
-                                        }
-                                        Column {
-                                            Text(
-                                                actor.name,
-                                                color = Color.White,
-                                                style = MaterialTheme.typography.labelMedium,
-                                                fontWeight = FontWeight.SemiBold,
-                                                maxLines = 1
-                                            )
-                                            Text(
-                                                actor.role,
-                                                color = Color(0xFFD7C5CA),
-                                                style = MaterialTheme.typography.labelSmall,
-                                                maxLines = 1
-                                            )
-                                        }
+                                        Icon(Icons.Default.Download, contentDescription = "Скачать")
                                     }
                                 }
                             }
@@ -408,211 +476,7 @@ fun PlayerScreen(
                     }
                 }
             }
-        }
-
-        // Панель управления воспроизведением
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            Slider(
-                value = positionMs.toFloat().coerceIn(0f, durationMs.coerceAtLeast(1L).toFloat()),
-                onValueChange = { exoPlayer.seekTo(it.toLong()) },
-                valueRange = 0f..durationMs.coerceAtLeast(1L).toFloat()
-            )
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Text(formatTime(positionMs), style = MaterialTheme.typography.labelSmall)
-                Text(formatTime(durationMs), style = MaterialTheme.typography.labelSmall)
-            }
-
-            // Основные кнопки плеера: пред. серия, -10с, пауза/плей, +10с, след. серия
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceEvenly,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                IconButton(
-                    onClick = { if (currentEpisodeIndex > 0) currentEpisodeIndex -= 1 },
-                    enabled = currentEpisodeIndex > 0
-                ) {
-                    Icon(Icons.Default.SkipPrevious, contentDescription = "Предыдущая серия")
-                }
-                IconButton(onClick = { exoPlayer.seekTo((positionMs - 10_000L).coerceAtLeast(0L)) }) {
-                    Icon(Icons.Default.Replay10, contentDescription = "-10 сек")
-                }
-                FilledIconButton(
-                    onClick = { if (exoPlayer.isPlaying) exoPlayer.pause() else exoPlayer.play() },
-                    modifier = Modifier.size(52.dp)
-                ) {
-                    Icon(
-                        if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
-                        contentDescription = if (isPlaying) "Пауза" else "Смотреть"
-                    )
-                }
-                IconButton(onClick = { exoPlayer.seekTo((positionMs + 10_000L).coerceAtMost(durationMs)) }) {
-                    Icon(Icons.Default.Forward10, contentDescription = "+10 сек")
-                }
-                IconButton(
-                    onClick = { if (currentEpisodeIndex < episodes.lastIndex) currentEpisodeIndex += 1 },
-                    enabled = currentEpisodeIndex < episodes.lastIndex
-                ) {
-                    Icon(Icons.Default.SkipNext, contentDescription = "Следующая серия")
-                }
-            }
-
-            // Быстрые действия: Субтитры, Пропустить титры, X-Ray, Скачать, След. серия
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                item {
-                    FilterChip(
-                        selected = subtitleLanguage != SubtitleLanguage.OFF,
-                        onClick = {
-                            subtitleLanguage = when (subtitleLanguage) {
-                                SubtitleLanguage.OFF -> SubtitleLanguage.RU
-                                SubtitleLanguage.RU -> SubtitleLanguage.EN
-                                SubtitleLanguage.EN -> SubtitleLanguage.OFF
-                            }
-                        },
-                        label = { Text("Субтитры: ${subtitleLanguage.label}") },
-                        leadingIcon = { Icon(Icons.Default.Subtitles, null, modifier = Modifier.size(18.dp)) }
-                    )
-                }
-                item {
-                    AssistChip(
-                        onClick = {
-                            if (currentEpisodeIndex < episodes.lastIndex) {
-                                currentEpisodeIndex += 1
-                            } else {
-                                exoPlayer.seekTo(currentEpisode.introEndMs)
-                            }
-                        },
-                        label = { Text("Пропустить титры") },
-                        leadingIcon = { Icon(Icons.Default.FastForward, null, modifier = Modifier.size(18.dp)) }
-                    )
-                }
-                item {
-                    FilterChip(
-                        selected = showXRay,
-                        onClick = {
-                            if (exoPlayer.isPlaying) {
-                                exoPlayer.pause()
-                                showXRayManually = true
-                            } else {
-                                showXRayManually = !showXRayManually
-                            }
-                        },
-                        label = { Text("X-Ray: актёры и музыка") },
-                        leadingIcon = { Icon(Icons.Default.AutoAwesome, null, modifier = Modifier.size(18.dp)) }
-                    )
-                }
-                item {
-                    val isDownloading = downloadEntry?.status == DownloadStatus.DOWNLOADING
-                    val isDownloaded = downloadEntry?.status == DownloadStatus.COMPLETED
-                    AssistChip(
-                        onClick = {
-                            if (!isDownloaded && !isDownloading) {
-                                app.container.downloadManager.startDownload(
-                                    movieId = movieId,
-                                    movieTitle = movieTitle,
-                                    posterUrl = posterUrl,
-                                    episode = currentEpisode
-                                )
-                            }
-                        },
-                        label = {
-                            Text(
-                                when {
-                                    isDownloaded -> "Скачано ✓"
-                                    isDownloading -> "Загрузка ${downloadEntry?.progress ?: 0}%"
-                                    else -> "Скачать серию"
-                                }
-                            )
-                        },
-                        leadingIcon = {
-                            Icon(
-                                if (isDownloaded) Icons.Default.DownloadDone else Icons.Default.Download,
-                                null,
-                                modifier = Modifier.size(18.dp)
-                            )
-                        }
-                    )
-                }
-            }
-        }
-
-        // Список серий для быстрого переключения
-        Text(
-            text = "Серии и сезоны",
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.Bold,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
-        )
-        LazyColumn(
-            modifier = Modifier.weight(1f),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            items(episodes, key = { it.index }) { ep ->
-                val isCurrent = ep.index == currentEpisodeIndex
-                val epDownload = downloads[app.container.downloadManager.keyFor(movieId, ep.index)]
-                Surface(
-                    onClick = { currentEpisodeIndex = ep.index },
-                    shape = RoundedCornerShape(14.dp),
-                    color = if (isCurrent) {
-                        MaterialTheme.colorScheme.primaryContainer
-                    } else {
-                        MaterialTheme.colorScheme.surfaceContainer
-                    }
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = ep.title,
-                                style = MaterialTheme.typography.bodyLarge,
-                                fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Medium
-                            )
-                            Text(
-                                text = "Сезон ${ep.season} · ${ep.durationLabel}",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        if (epDownload?.status == DownloadStatus.COMPLETED) {
-                            Icon(
-                                Icons.Default.DownloadDone,
-                                contentDescription = "Скачано",
-                                tint = MaterialTheme.colorScheme.primary
-                            )
-                        } else if (epDownload?.status == DownloadStatus.DOWNLOADING) {
-                            Text("${epDownload.progress}%", style = MaterialTheme.typography.labelMedium)
-                        } else {
-                            IconButton(
-                                onClick = {
-                                    app.container.downloadManager.startDownload(
-                                        movieId = movieId,
-                                        movieTitle = movieTitle,
-                                        posterUrl = posterUrl,
-                                        episode = ep
-                                    )
-                                }
-                            ) {
-                                Icon(Icons.Default.Download, contentDescription = "Скачать")
-                            }
-                        }
-                    }
-                }
-            }
-        }
+        })
     }
 }
 
@@ -621,4 +485,69 @@ private fun formatTime(ms: Long): String {
     val minutes = totalSeconds / 60L
     val seconds = totalSeconds % 60L
     return "%02d:%02d".format(minutes, seconds)
+}
+
+@Composable
+internal fun StreamingPanes(video: @Composable () -> Unit, panel: @Composable () -> Unit) {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        if (maxWidth >= 600.dp && maxWidth > maxHeight) {
+            val panelWidth = (maxWidth * 0.42f).coerceIn(300.dp, 424.dp)
+            Row(Modifier.fillMaxSize()) {
+                Box(Modifier.weight(1f).fillMaxHeight().background(Color.Black), contentAlignment = Alignment.Center) {
+                    Box(Modifier.aspectRatio(16f / 9f)) { video() }
+                }
+                Box(Modifier.width(panelWidth).fillMaxHeight()) { panel() }
+            }
+        } else {
+            val height = minOf(maxWidth * (9f / 16f), maxHeight * 0.46f)
+            Column {
+                Box(Modifier.fillMaxWidth().height(height)) { video() }
+                Box(Modifier.fillMaxWidth().weight(1f)) { panel() }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun XRayPanel(title: String, artist: String, actors: List<ActorInfo>, resume: () -> Unit) {
+    val rose = Color(0xFFFFB1BF)
+    val ivory = Color(0xFFFFF9F8)
+    Column(Modifier.fillMaxSize().background(Brush.verticalGradient(
+        listOf(Color(0xB3100E10), Color(0xED290E18), Color(0xFA100E10))))
+        .verticalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 6.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Default.AutoAwesome, null, tint = rose, modifier = Modifier.size(18.dp))
+            Text("X-Ray", Modifier.weight(1f).padding(start = 6.dp), color = ivory, fontWeight = FontWeight.Bold)
+            Button(onClick = resume, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = rose, contentColor = Color(0xFF100E10))) {
+                Icon(Icons.Default.PlayArrow, null, Modifier.size(18.dp))
+                Text("Продолжить", style = MaterialTheme.typography.labelMedium)
+            }
+        }
+        Row(Modifier.fillMaxWidth().background(Color(0x37810C2D), RoundedCornerShape(14.dp)).padding(8.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Icon(Icons.Default.MusicNote, null, Modifier.background(Color(0xFF810C2D), CircleShape).padding(8.dp), tint = ivory)
+            Column(Modifier.weight(1f)) {
+                Text("Сейчас играет", color = rose, style = MaterialTheme.typography.labelSmall)
+                Text(title, color = ivory, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodyMedium)
+                Text(artist, color = ivory.copy(alpha = 0.8f), style = MaterialTheme.typography.bodySmall)
+            }
+        }
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(actors.take(6), key = { it.id }) { actor ->
+                Row(Modifier.width(196.dp).background(Color(0x20FFFFFF), RoundedCornerShape(16.dp)).padding(8.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Box(Modifier.size(38.dp).clip(CircleShape).background(Color(0xFF49353E)), contentAlignment = Alignment.Center) {
+                        Icon(Icons.Default.Person, null, tint = rose)
+                        AsyncImage(actor.photoUrl, null, Modifier.matchParentSize(), contentScale = ContentScale.Crop)
+                    }
+                    Column(Modifier.weight(1f)) {
+                        Text(actor.name, color = ivory, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                        Text(actor.role, color = rose, style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+        }
+    }
 }
