@@ -8,6 +8,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.DownloadDone
+import androidx.compose.material.icons.filled.Groups
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -16,6 +20,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.team5.movieguide.data.streaming.DownloadEntry
+import com.team5.movieguide.data.streaming.DownloadStatus
 import com.team5.movieguide.domain.model.Movie
 import com.team5.movieguide.domain.model.UiState
 import com.team5.movieguide.ui.components.*
@@ -26,7 +32,11 @@ fun DetailScreen(
     onBack: () -> Unit,
     onRetry: () -> Unit,
     onToggleWatchlist: () -> Unit,
-    onRate: (Int?) -> Unit
+    onRate: (Int?) -> Unit,
+    downloadEntry: DownloadEntry? = null,
+    onWatchClick: ((Movie) -> Unit)? = null,
+    onDownloadClick: ((Movie) -> Unit)? = null,
+    onWatchPartyClick: ((Movie) -> Unit)? = null
 ) {
     Column(Modifier.fillMaxSize()) {
         Row(
@@ -42,14 +52,32 @@ fun DetailScreen(
             is UiState.Error -> ErrorView(state.message, onRetry = onRetry)
             is UiState.Success -> {
                 if (state.isOffline) OfflineBanner()
-                key(state.data.id) { MovieDetails(state.data, onToggleWatchlist, onRate) }
+                key(state.data.id) {
+                    MovieDetails(
+                        movie = state.data,
+                        downloadEntry = downloadEntry,
+                        onToggleWatchlist = onToggleWatchlist,
+                        onRate = onRate,
+                        onWatchClick = onWatchClick,
+                        onDownloadClick = onDownloadClick,
+                        onWatchPartyClick = onWatchPartyClick
+                    )
+                }
             }
         }
     }
 }
 
 @Composable
-private fun MovieDetails(movie: Movie, onToggleWatchlist: () -> Unit, onRate: (Int?) -> Unit) {
+private fun MovieDetails(
+    movie: Movie,
+    downloadEntry: DownloadEntry?,
+    onToggleWatchlist: () -> Unit,
+    onRate: (Int?) -> Unit,
+    onWatchClick: ((Movie) -> Unit)?,
+    onDownloadClick: ((Movie) -> Unit)?,
+    onWatchPartyClick: ((Movie) -> Unit)?
+) {
     Column(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
@@ -72,16 +100,71 @@ private fun MovieDetails(movie: Movie, onToggleWatchlist: () -> Unit, onRate: (I
                 movie.apiRating?.takeIf { it in 0.0..10.0 }?.let { RatingBadge(it) }
             }
         }
+
+        // Главная кнопка просмотра + Скачать + Совместный просмотр
+        if (onWatchClick != null) {
+            Button(
+                onClick = { onWatchClick(movie) },
+                modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                shape = RoundedCornerShape(14.dp)
+            ) {
+                Icon(Icons.Default.PlayArrow, null)
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    if (downloadEntry?.status == DownloadStatus.COMPLETED) "Смотреть (Офлайн)" else "Смотреть сейчас",
+                    fontWeight = FontWeight.Bold
+                )
+            }
+        }
+
+        if (onDownloadClick != null || onWatchPartyClick != null) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                if (onDownloadClick != null) {
+                    val isDownloading = downloadEntry?.status == DownloadStatus.DOWNLOADING
+                    val isDownloaded = downloadEntry?.status == DownloadStatus.COMPLETED
+                    FilledTonalButton(
+                        onClick = { onDownloadClick(movie) },
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                        shape = RoundedCornerShape(14.dp)
+                    ) {
+                        Icon(
+                            if (isDownloaded) Icons.Default.DownloadDone else Icons.Default.Download,
+                            null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            when {
+                                isDownloaded -> "Скачано"
+                                isDownloading -> "${downloadEntry?.progress ?: 0}%"
+                                else -> "Скачать"
+                            }
+                        )
+                    }
+                }
+                if (onWatchPartyClick != null) {
+                    FilledTonalButton(
+                        onClick = { onWatchPartyClick(movie) },
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                        shape = RoundedCornerShape(14.dp)
+                    ) {
+                        Icon(Icons.Default.Groups, null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Вместе")
+                    }
+                }
+            }
+        }
+
         val saved = movie.isInWatchlist
         val colors = MaterialTheme.colorScheme
-        Button(
+        OutlinedButton(
             onClick = onToggleWatchlist,
-            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
-            shape = RoundedCornerShape(14.dp),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = if (saved) colors.secondaryContainer else colors.primary,
-                contentColor = if (saved) colors.onSecondaryContainer else colors.onPrimary
-            )
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+            shape = RoundedCornerShape(14.dp)
         ) {
             Icon(if (saved) Icons.Default.Check else Icons.Default.Add, null)
             Spacer(Modifier.width(8.dp))
