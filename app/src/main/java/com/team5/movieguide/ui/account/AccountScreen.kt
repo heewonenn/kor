@@ -1,9 +1,12 @@
 package com.team5.movieguide.ui.account
 
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.material.icons.filled.Movie
+import coil.compose.AsyncImage
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -24,6 +27,7 @@ import com.team5.movieguide.data.streaming.DownloadStatus
 import com.team5.movieguide.data.streaming.SubtitleLanguage
 import com.team5.movieguide.data.streaming.VideoQuality
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun AccountScreen(
     onOpenSubscriptions: () -> Unit,
@@ -45,90 +49,16 @@ fun AccountScreen(
     ) {
         item {
             Text(
-                text = "Аккаунт и настройки",
+                text = "Аккаунт",
                 style = MaterialTheme.typography.headlineSmall,
                 fontWeight = FontWeight.Bold
             )
         }
 
-        // Карточка профиля
         item {
-            Surface(
-                shape = RoundedCornerShape(18.dp),
-                color = MaterialTheme.colorScheme.surfaceContainer
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(14.dp)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(54.dp)
-                            .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.primary),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = settings.displayName.take(1).uppercase(),
-                            color = MaterialTheme.colorScheme.onPrimary,
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(settings.displayName, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                        Text(
-                            settings.email,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Spacer(Modifier.height(4.dp))
-                        Text(
-                            "Тариф: ${settings.activeTier.title}",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.primary,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    }
-                    FilledTonalButton(onClick = onOpenSubscriptions) {
-                        Text("Тариф")
-                    }
-                }
-            }
+            ProfileCard(settings.displayName, settings.email, settings.activeTier.title, onOpenSubscriptions)
         }
-
-        // Быстрый вход в комнаты Watch Party
-        item {
-            Surface(
-                onClick = onOpenWatchParty,
-                shape = RoundedCornerShape(16.dp),
-                color = MaterialTheme.colorScheme.secondaryContainer
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Icon(Icons.Default.Groups, null, tint = MaterialTheme.colorScheme.onSecondaryContainer)
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            "Совместный просмотр (Watch Party)",
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSecondaryContainer
-                        )
-                        Text(
-                            "Создать комнату или войти по коду с чатом",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSecondaryContainer
-                        )
-                    }
-                    Icon(Icons.Default.ChevronRight, null, tint = MaterialTheme.colorScheme.onSecondaryContainer)
-                }
-            }
-        }
+        item { PartyShortcut(onOpenWatchParty) }
 
         // Скачанные видео на телефоне (Офлайн)
         item {
@@ -165,14 +95,18 @@ fun AccountScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Icon(Icons.Default.DownloadDone, null, tint = MaterialTheme.colorScheme.primary)
+                        Box(Modifier.size(48.dp, 72.dp).clip(RoundedCornerShape(10.dp))
+                            .background(MaterialTheme.colorScheme.surfaceContainerHighest), contentAlignment = Alignment.Center) {
+                            Icon(Icons.Default.Movie, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                            AsyncImage(item.posterUrl, null, Modifier.matchParentSize(), contentScale = ContentScale.Crop)
+                        }
                         Column(modifier = Modifier.weight(1f)) {
-                            Text(item.movieTitle, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(item.movieTitle, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                             Text(
                                 "${item.episodeTitle} · %.1f МБ".format(sizeMb),
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
+                                maxLines = 2,
                                 overflow = TextOverflow.Ellipsis
                             )
                         }
@@ -190,7 +124,7 @@ fun AccountScreen(
         // Настройки внутри аккаунта
         item {
             Text(
-                text = "Настройки воспроизведения и загрузок",
+                text = "Настройки",
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold
             )
@@ -207,8 +141,8 @@ fun AccountScreen(
                 ) {
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text("Качество видео", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
-                        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            items(VideoQuality.entries) { q ->
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            VideoQuality.entries.forEach { q ->
                                 FilterChip(
                                     selected = settings.videoQuality == q,
                                     onClick = { app.container.userPreferences.setVideoQuality(q) },
@@ -220,7 +154,7 @@ fun AccountScreen(
 
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text("Субтитры по умолчанию", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             SubtitleLanguage.entries.forEach { lang ->
                                 FilterChip(
                                     selected = settings.defaultSubtitles == lang,
@@ -232,7 +166,7 @@ fun AccountScreen(
                     }
 
                     HorizontalDivider()
-
+                    Text("Воспроизведение", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
                     SettingSwitchRow(
                         title = "Автопропуск заставок и титров",
                         subtitle = "Плеер сам перематывает вступительные титры",
@@ -247,6 +181,8 @@ fun AccountScreen(
                         onCheckedChange = app.container.userPreferences::setAutoPlayNextEpisode
                     )
 
+                    HorizontalDivider()
+                    Text("Загрузки и память", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
                     SettingSwitchRow(
                         title = "Скачивать только по Wi-Fi",
                         subtitle = "Экономия мобильного трафика при загрузке фильмов",
@@ -256,16 +192,13 @@ fun AccountScreen(
 
                     HorizontalDivider()
 
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedButton(
                             onClick = {
                                 val freed = app.container.userPreferences.clearAppCacheMb()
                                 cacheMessage = "Кэш очищен (освобождено %.1f МБ)".format(freed)
                             },
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier.fillMaxWidth()
                         ) {
                             Text("Очистить кэш")
                         }
@@ -275,7 +208,7 @@ fun AccountScreen(
                                     app.container.downloadManager.deleteAllDownloads()
                                     cacheMessage = "Все скачанные видео удалены"
                                 },
-                                modifier = Modifier.weight(1f)
+                                modifier = Modifier.fillMaxWidth()
                             ) {
                                 Text("Удалить загрузки")
                             }
@@ -312,5 +245,42 @@ private fun SettingSwitchRow(
             Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Switch(checked = checked, onCheckedChange = onCheckedChange)
+    }
+}
+
+@Composable
+internal fun ProfileCard(name: String, email: String, tier: String, open: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Surface(onClick = open, shape = RoundedCornerShape(24.dp), color = colors.surfaceContainer) {
+        Row(Modifier.fillMaxWidth().background(Brush.linearGradient(listOf(colors.primary.copy(alpha = 0.16f),
+            colors.surfaceContainer))).padding(18.dp), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Box(Modifier.size(56.dp).background(colors.primaryContainer, CircleShape), contentAlignment = Alignment.Center) {
+                Text(name.take(1).uppercase(), color = colors.onPrimaryContainer,
+                    style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                Text(email, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+                Text("Тариф · $tier", color = colors.primary, style = MaterialTheme.typography.labelLarge)
+            }
+            Icon(Icons.Default.ChevronRight, "Выбрать тариф")
+        }
+    }
+}
+
+@Composable
+internal fun PartyShortcut(open: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Surface(onClick = open, shape = RoundedCornerShape(20.dp), color = colors.primaryContainer) {
+        Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Icon(Icons.Default.Groups, null, Modifier.size(32.dp))
+            Column(Modifier.weight(1f)) {
+                Text("Watch Party", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+                Text("Создать комнату или войти по коду", style = MaterialTheme.typography.bodySmall)
+            }
+            Icon(Icons.Default.ChevronRight, null)
+        }
     }
 }

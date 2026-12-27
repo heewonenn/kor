@@ -1,6 +1,14 @@
 package com.team5.movieguide.ui.watchparty
 
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import com.team5.movieguide.ui.player.StreamingPanes
 import android.net.Uri
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.annotation.OptIn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -57,8 +65,8 @@ fun WatchPartyScreen(
     val clipboard = LocalClipboardManager.current
     val scope = rememberCoroutineScope()
 
-    var roomCode by remember { mutableStateOf<String?>(null) }
-    var joinCodeInput by remember { mutableStateOf("") }
+    var roomCode by rememberSaveable(movieId) { mutableStateOf<String?>(null) }
+    var joinCodeInput by rememberSaveable(movieId) { mutableStateOf("") }
     var copiedNotice by remember { mutableStateOf(false) }
 
     val participants = remember(settings.displayName) {
@@ -73,7 +81,7 @@ fun WatchPartyScreen(
             )
         )
     }
-    var chatInput by remember { mutableStateOf("") }
+    var chatInput by rememberSaveable(movieId) { mutableStateOf("") }
     var isPlaying by remember { mutableStateOf(true) }
 
     fun postMessage(text: String) {
@@ -103,10 +111,11 @@ fun WatchPartyScreen(
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Назад")
             }
             Column(modifier = Modifier.weight(1f)) {
-                Text("Совместный просмотр", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                Text(if (roomCode == null) "Совместный просмотр" else "Watch Party",
+                    style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 Text(
                     text = roomCode?.let { "Комната $it · ${participants.size} зрителя" } ?: movieTitle,
-                    style = MaterialTheme.typography.labelMedium,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
@@ -123,42 +132,16 @@ fun WatchPartyScreen(
         }
 
         if (roomCode == null) {
-            // Лобби: создать или войти в комнату
+
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(16.dp),
+                    .verticalScroll(rememberScrollState()).padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                Surface(
-                    shape = RoundedCornerShape(18.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainer
-                ) {
-                    Column(
-                        modifier = Modifier.fillMaxWidth().padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Icon(Icons.Default.Groups, null, tint = MaterialTheme.colorScheme.primary)
-                            Text("Создать новую комнату", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                        }
-                        Text(
-                            "Смотрите «$movieTitle» синхронно с друзьями и обсуждайте в чате комнаты.",
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Button(
-                            onClick = {
-                                val randomDigits = (100..999).random()
-                                roomCode = "KOR-$randomDigits"
-                            },
-                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                            shape = RoundedCornerShape(12.dp)
-                        ) {
-                            Icon(Icons.Default.Add, null)
-                            Spacer(Modifier.width(8.dp))
-                            Text("Создать комнату Watch Party")
-                        }
-                    }
+                CreateRoomCard(movieTitle) {
+                    val randomDigits = (100..999).random()
+                    roomCode = "KOR-$randomDigits"
                 }
 
                 Surface(
@@ -173,7 +156,9 @@ fun WatchPartyScreen(
                         OutlinedTextField(
                             value = joinCodeInput,
                             onValueChange = { joinCodeInput = it.uppercase() },
-                            label = { Text("Код комнаты (например, KOR-742)") },
+                        label = { Text("Код комнаты") },
+                        placeholder = { Text("KOR-742") },
+                        shape = RoundedCornerShape(14.dp),
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth()
                         )
@@ -200,7 +185,7 @@ fun WatchPartyScreen(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Column {
+                        Column(Modifier.weight(1f)) {
                                 Text(title, fontWeight = FontWeight.SemiBold)
                                 Text("Код: $code", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
                             }
@@ -210,7 +195,7 @@ fun WatchPartyScreen(
                 }
             }
         } else {
-            // Активная комната: синхронный плеер + участники + чат
+
             val episode = remember(movieId, movieTitle) { StreamingCatalog.episodesFor(movieId, movieTitle).first() }
             val exoPlayer = remember(context, roomCode) {
                 ExoPlayer.Builder(context).build().apply {
@@ -233,146 +218,144 @@ fun WatchPartyScreen(
                 }
             }
 
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .aspectRatio(16f / 9f)
-                    .background(Color.Black)
-            ) {
-                AndroidView(
-                    factory = { ctx ->
-                        PlayerView(ctx).apply {
-                            player = exoPlayer
-                            useController = true
-                        }
-                    },
-                    modifier = Modifier.fillMaxSize()
-                )
-                Surface(
-                    color = Color(0xCC810C2D),
-                    shape = RoundedCornerShape(8.dp),
-                    modifier = Modifier.align(Alignment.TopStart).padding(10.dp)
-                ) {
-                    Text(
-                        text = if (isPlaying) "LIVE SYNC · Воспроизведение" else "LIVE SYNC · Пауза у всех",
-                        color = Color.White,
-                        style = MaterialTheme.typography.labelSmall,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+            StreamingPanes(video = {
+                Box(Modifier.fillMaxSize().background(Color.Black)) {
+                    AndroidView(
+                        factory = { ctx ->
+                            PlayerView(ctx).apply {
+                                player = exoPlayer
+                                useController = true
+                            }
+                        },
+                        modifier = Modifier.fillMaxSize()
                     )
-                }
-            }
-
-            // Участники + быстрые реакции
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.weight(1f)) {
-                    items(participants) { member ->
-                        AssistChip(
-                            onClick = {},
-                            label = { Text(member) },
-                            leadingIcon = {
-                                Box(
-                                    modifier = Modifier
-                                        .size(10.dp)
-                                        .clip(CircleShape)
-                                        .background(Color(0xFF2E7D32))
-                                )
-                            }
-                        )
-                    }
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    listOf("🔥", "😂", "😱", "❤️").forEach { emoji ->
-                        FilledTonalIconButton(
-                            onClick = { postMessage(emoji) },
-                            modifier = Modifier.size(36.dp)
-                        ) {
-                            Text(emoji)
-                        }
-                    }
-                }
-            }
-
-            HorizontalDivider()
-
-            // Чат комнаты
-            LazyColumn(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
-                    .padding(horizontal = 12.dp),
-                contentPadding = PaddingValues(vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                items(messages, key = { it.id }) { msg ->
-                    if (msg.isSystem) {
+                    Surface(
+                        color = Color(0xCC810C2D),
+                        shape = RoundedCornerShape(8.dp),
+                        modifier = Modifier.align(Alignment.TopStart).padding(10.dp)
+                    ) {
                         Text(
-                            text = msg.text,
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp)
+                            text = if (isPlaying) "LIVE SYNC · Воспроизведение" else "LIVE SYNC · Пауза у всех",
+                            color = Color.White,
+                            style = MaterialTheme.typography.labelSmall,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                         )
-                    } else {
-                        Column(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalAlignment = if (msg.isMe) Alignment.End else Alignment.Start
-                        ) {
-                            Text(
-                                text = msg.author,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Surface(
-                                shape = RoundedCornerShape(14.dp),
-                                color = if (msg.isMe) {
-                                    MaterialTheme.colorScheme.primary
-                                } else {
-                                    MaterialTheme.colorScheme.surfaceContainerHigh
-                                }
-                            ) {
-                                Text(
-                                    text = msg.text,
-                                    color = if (msg.isMe) {
-                                        MaterialTheme.colorScheme.onPrimary
-                                    } else {
-                                        MaterialTheme.colorScheme.onSurface
-                                    },
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
-                                )
+                    }
+                }
+
+            }, panel = {
+                Column(Modifier.fillMaxSize()) {
+                    Participants(participants)
+                    val chat = rememberLazyListState()
+                    LaunchedEffect(messages.size) {
+                        if (messages.isNotEmpty()) chat.animateScrollToItem(messages.lastIndex)
+                    }
+                    LazyColumn(
+                        state = chat,
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp),
+                        contentPadding = PaddingValues(vertical = 8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        items(messages, key = { it.id }) { msg -> Bubble(msg) }
+                    }
+                    Reactions { postMessage(it) }
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        OutlinedTextField(
+                            value = chatInput,
+                            onValueChange = { chatInput = it },
+                            placeholder = { Text("Сообщение") },
+                            singleLine = true,
+                            shape = RoundedCornerShape(24.dp),
+                            modifier = Modifier.weight(1f)
+                        )
+                        FilledIconButton(
+                            onClick = {
+                                postMessage(chatInput)
+                                chatInput = ""
                             }
+                        ) {
+                            Icon(Icons.AutoMirrored.Filled.Send, contentDescription = "Отправить")
                         }
                     }
                 }
-            }
+            })
+        }
+    }
+}
 
-            // Поле ввода сообщения
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+@Composable
+internal fun CreateRoomCard(movieTitle: String, create: () -> Unit) {
+    Surface(shape = RoundedCornerShape(24.dp), color = Color(0xFF100E10), contentColor = Color(0xFFFFF9F8)) {
+        Column(Modifier.fillMaxWidth().background(Brush.linearGradient(
+            listOf(Color(0xFF810C2D), Color(0xFF260F1A)))).padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Icon(Icons.Default.Groups, null, tint = Color(0xFFFFB1BF))
+                Text("Watch Party", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleLarge)
+            }
+            Text("Смотрите «$movieTitle» вместе и обсуждайте фильм в чате.")
+            Button(onClick = create, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                shape = RoundedCornerShape(14.dp), colors = ButtonDefaults.buttonColors(
+                    containerColor = Color(0xFFFFF9F8), contentColor = Color(0xFF810C2D))) {
+                Icon(Icons.Default.Add, null)
+                Spacer(Modifier.width(8.dp))
+                Text("Создать комнату")
+            }
+        }
+    }
+}
+
+@Composable
+internal fun Participants(names: List<String>) {
+    LazyRow(contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        items(names) { member ->
+            Row(Modifier.background(MaterialTheme.colorScheme.surfaceContainerHigh, CircleShape)
+                .padding(horizontal = 10.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(8.dp).background(Color(0xFF36B784), CircleShape))
+                Text(member, Modifier.padding(start = 6.dp), style = MaterialTheme.typography.labelMedium)
+            }
+        }
+    }
+}
+
+@Composable
+internal fun Reactions(send: (String) -> Unit) {
+    LazyRow(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainerLow),
+        horizontalArrangement = Arrangement.SpaceEvenly) {
+        items(listOf("🔥", "😂", "😱", "❤️")) { emoji ->
+            IconButton(onClick = { send(emoji) }) { Text(emoji, style = MaterialTheme.typography.titleLarge) }
+        }
+    }
+}
+
+@Composable
+internal fun Bubble(msg: WatchPartyMessage) {
+    val colors = MaterialTheme.colorScheme
+    if (msg.isSystem) {
+        Text(msg.text, Modifier.fillMaxWidth().padding(6.dp), textAlign = TextAlign.Center,
+            style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
+    } else {
+        Box(Modifier.fillMaxWidth(), contentAlignment = if (msg.isMe) Alignment.CenterEnd else Alignment.CenterStart) {
+            Surface(
+                modifier = Modifier.widthIn(max = 300.dp),
+                shape = RoundedCornerShape(18.dp, 18.dp, if (msg.isMe) 4.dp else 18.dp, if (msg.isMe) 18.dp else 4.dp),
+                color = if (msg.isMe) Color(0xFF810C2D) else colors.surfaceContainerHigh,
+                contentColor = if (msg.isMe) Color(0xFFFFF9F8) else colors.onSurface
             ) {
-                OutlinedTextField(
-                    value = chatInput,
-                    onValueChange = { chatInput = it },
-                    placeholder = { Text("Написать в чат комнаты...") },
-                    singleLine = true,
-                    shape = RoundedCornerShape(24.dp),
-                    modifier = Modifier.weight(1f)
-                )
-                FilledIconButton(
-                    onClick = {
-                        postMessage(chatInput)
-                        chatInput = ""
-                    }
-                ) {
-                    Icon(Icons.AutoMirrored.Filled.Send, contentDescription = "Отправить")
+                Column(Modifier.padding(horizontal = 14.dp, vertical = 9.dp)) {
+                    if (!msg.isMe) Text(msg.author, color = colors.primary, style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold)
+                    Text(msg.text, style = MaterialTheme.typography.bodyMedium)
                 }
             }
         }

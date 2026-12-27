@@ -1,5 +1,7 @@
 package com.team5.movieguide.ui.subscriptions
 
+import androidx.compose.foundation.background
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -78,60 +80,49 @@ fun SubscriptionsScreen() {
         }
 
         items(SubscriptionTier.entries, key = { it.name }) { tier ->
-            val isActive = tier == settings.activeTier
-            Surface(
-                shape = RoundedCornerShape(18.dp),
-                color = MaterialTheme.colorScheme.surfaceContainer,
-                border = if (isActive) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null
-            ) {
-                Column(
-                    modifier = Modifier.fillMaxWidth().padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column {
-                            Text(
-                                text = tier.title,
-                                style = MaterialTheme.typography.titleLarge,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Text(
-                                text = tier.priceLabel,
-                                style = MaterialTheme.typography.titleSmall,
-                                color = MaterialTheme.colorScheme.primary,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                        }
-                        AssistChip(onClick = {}, label = { Text(tier.badge) })
-                    }
+            PlanCard(tier, tier == settings.activeTier) {
+                app.container.userPreferences.setSubscriptionTier(tier)
+            }
+        }
+    }
+}
 
-                    tier.features.forEach { feature ->
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Icon(
-                                Icons.Default.CheckCircle,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Text(feature, style = MaterialTheme.typography.bodyMedium)
-                        }
-                    }
-
-                    Button(
-                        onClick = { app.container.userPreferences.setSubscriptionTier(tier) },
-                        enabled = !isActive,
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(12.dp)
-                    ) {
-                        Text(if (isActive) "Активный тариф ✓" else "Выбрать «${tier.title}»")
-                    }
+@Composable
+internal fun PlanCard(tier: SubscriptionTier, isActive: Boolean, select: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    val popular = tier == SubscriptionTier.PLUS
+    val accent = if (popular) colors.primary.copy(alpha = 0.14f) else colors.surfaceContainer
+    Surface(
+        shape = RoundedCornerShape(22.dp),
+        color = colors.surfaceContainer,
+        border = when {
+            isActive -> BorderStroke(2.dp, colors.primary)
+            popular -> BorderStroke(1.dp, colors.primary.copy(alpha = 0.5f))
+            else -> null
+        }
+    ) {
+        Column(Modifier.fillMaxWidth().background(Brush.linearGradient(listOf(accent, colors.surfaceContainer)))
+            .padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Surface(shape = RoundedCornerShape(50),
+                color = if (popular || isActive) colors.primaryContainer else colors.surfaceContainerHighest) {
+                Text(if (isActive) "✓ Активен · ${tier.badge}" else tier.badge,
+                    Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                    style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+            }
+            Text(tier.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            Text(tier.priceLabel, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Black)
+            HorizontalDivider(color = colors.outlineVariant)
+            tier.features.forEach { feature ->
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Icon(Icons.Default.CheckCircle, null, tint = colors.primary, modifier = Modifier.size(18.dp))
+                    Text(feature, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                }
+            }
+            if (!isActive) {
+                Button(onClick = select, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                    shape = RoundedCornerShape(14.dp),
+                    colors = if (popular) ButtonDefaults.buttonColors() else ButtonDefaults.filledTonalButtonColors()) {
+                    Text("Выбрать «${tier.title}»")
                 }
             }
         }
