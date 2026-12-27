@@ -1,6 +1,13 @@
 package com.team5.movieguide
 
 import android.os.Bundle
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
+import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.ViewModelStoreOwner
+import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -13,7 +20,18 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             MovieGuideTheme {
-                MovieNavHost()
+                // A different account must not inherit navigation or cached screen state.
+                key((application as MovieGuideApp).container.suffix) {
+                    val owner = remember {
+                        object : ViewModelStoreOwner {
+                            override val viewModelStore = ViewModelStore()
+                        }
+                    }
+                    DisposableEffect(owner) { onDispose { owner.viewModelStore.clear() } }
+                    CompositionLocalProvider(LocalViewModelStoreOwner provides owner) {
+                        MovieNavHost()
+                    }
+                }
             }
         }
     }

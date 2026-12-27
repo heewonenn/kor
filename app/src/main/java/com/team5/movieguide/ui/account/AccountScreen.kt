@@ -56,7 +56,8 @@ fun AccountScreen(
         }
 
         item {
-            ProfileCard(settings.displayName, settings.email, settings.activeTier.title, onOpenSubscriptions)
+            AccountAccess(app)
+            ProfileCard(settings.displayName, settings.email.ifEmpty { "Локальный профиль" }, settings.activeTier.title, onOpenSubscriptions)
         }
         item { PartyShortcut(onOpenWatchParty) }
 
