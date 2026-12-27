@@ -1,5 +1,9 @@
 package com.team5.movieguide.ui.navigation
 
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.platform.LocalDensity
 import android.net.Uri
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
@@ -75,24 +79,13 @@ fun MovieNavHost() {
         modifier = Modifier.imePadding(),
         bottomBar = {
             if (tabs.any { it.route == route }) {
-                NavigationBar {
-                    tabs.forEach { tab ->
-                        NavigationBarItem(
-                            selected = route == tab.route,
-                            onClick = {
-                                if (route != tab.route) {
-                                    nav.navigate(tab.route) {
-                                        popUpTo(nav.graph.startDestinationId) { saveState = true }
-                                        launchSingleTop = true
-                                        restoreState = true
-                                    }
-                                }
-                            },
-                            icon = { Icon(tab.icon, contentDescription = null) },
-                            label = {
-                                Text(tab.label, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            }
-                        )
+                KorNavigation(route) { tabRoute ->
+                    if (route != tabRoute) {
+                        nav.navigate(tabRoute) {
+                            popUpTo(nav.graph.startDestinationId) { saveState = true }
+                            launchSingleTop = true
+                            restoreState = true
+                        }
                     }
                 }
             }
@@ -248,4 +241,32 @@ private fun withUserData(state: UiState<List<Movie>>, saved: List<Movie>): UiSta
         val user = byId[film.id]
         film.copy(isInWatchlist = user?.isInWatchlist == true, userRating = user?.userRating)
     })
+}
+
+@Composable
+internal fun KorNavigation(route: String?, onSelect: (String) -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    NavigationBar(containerColor = colors.surfaceContainerLow, tonalElevation = 0.dp) {
+        tabs.forEach { tab ->
+            val active = route == tab.route
+            NavigationBarItem(
+                selected = active,
+                onClick = { onSelect(tab.route) },
+                icon = { Icon(tab.icon, null, Modifier.size(22.dp)) },
+                colors = NavigationBarItemDefaults.colors(
+                    selectedIconColor = colors.onPrimaryContainer,
+                    indicatorColor = colors.primaryContainer,
+                    selectedTextColor = colors.primary,
+                    unselectedIconColor = colors.onSurfaceVariant,
+                    unselectedTextColor = colors.onSurfaceVariant
+                ),
+                label = {
+                    val scale = LocalDensity.current.fontScale
+                    Text(tab.label, fontSize = (11f / scale.coerceIn(1f, 1.35f)).sp,
+                        letterSpacing = 0.sp, fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                        maxLines = 2, overflow = TextOverflow.Ellipsis)
+                }
+            )
+        }
+    }
 }
