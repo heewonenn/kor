@@ -41,6 +41,12 @@ interface MovieDao {
     @Query("SELECT * FROM user_movies WHERE isInWatchlist = 1 OR userRating IS NOT NULL ORDER BY updatedAt DESC")
     fun observeUserMovies(): Flow<List<UserMovieEntity>>
 
+    @Query("SELECT * FROM user_movies WHERE isInWatchlist = 1 ORDER BY updatedAt DESC")
+    fun observeWatchlistOnly(): Flow<List<UserMovieEntity>>
+
+    @Query("SELECT * FROM user_movies WHERE userRating IS NOT NULL ORDER BY userRating DESC, updatedAt DESC")
+    fun observeRatedMovies(): Flow<List<UserMovieEntity>>
+
     @Query("SELECT * FROM user_movies WHERE movieId = :movieId LIMIT 1")
     fun observeUserMovie(movieId: Int): Flow<UserMovieEntity?>
 
