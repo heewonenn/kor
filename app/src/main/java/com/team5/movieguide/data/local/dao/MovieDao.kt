@@ -52,4 +52,7 @@ interface MovieDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertUserMovie(movie: UserMovieEntity)
+
+    @Query("DELETE FROM user_movies WHERE movieId = :movieId")
+    suspend fun deleteUserMovieById(movieId: Int)
 }
